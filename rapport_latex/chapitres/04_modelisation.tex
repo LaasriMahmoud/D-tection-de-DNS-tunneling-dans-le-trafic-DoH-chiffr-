@@ -1,0 +1,100 @@
+\chapter{Modélisation et protocole d'évaluation}
+\label{chap:modele}
+\justifying
+
+\section{Introduction}
+Sur des données assainies, ce chapitre présente les modèles comparés, la référence de détection d'anomalie, puis — point essentiel — le \textbf{protocole d'évaluation} qui garantit des résultats non biaisés, et les métriques choisies.
+
+\section{Les modèles supervisés}
+Quatre familles de modèles sont comparées, de la plus simple à la plus expressive (tableau~\ref{tab:modeles}). La régression logistique sert de plancher de référence ; le \textbf{gradient boosting} s'avère le meilleur compromis.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{l X l}
+\toprule
+\textbf{Modèle} & \textbf{Principe} & \textbf{Rôle} \\
+\midrule
+Régression logistique & Frontière linéaire entre les classes & Plancher de référence \\
+Random Forest & Vote d'un ensemble d'arbres de décision & Référence robuste (tabulaire) \\
+Gradient boosting & Arbres corrigeant successivement les erreurs & \textbf{Modèle retenu} \\
+MLP & Petit réseau de neurones (64, 32) & Comparaison « deep learning » \\
+\bottomrule
+\end{tabularx}
+\caption{Les quatre modèles supervisés comparés.}
+\label{tab:modeles}
+\end{table}
+
+Ces modèles reposent sur des principes volontairement différents, afin de mesurer ce qu'apporte la complexité :
+\begin{itemize}[leftmargin=1.5em]
+\item La \textbf{régression logistique} trace une frontière \emph{linéaire} : elle combine les variables par une somme pondérée et fixe un seuil. Simple et interprétable, elle sert de plancher : si un modèle sophistiqué ne la dépasse pas, la complexité est inutile.
+\item Le \textbf{Random Forest} fait voter un grand nombre d'arbres de décision construits sur des sous-échantillons aléatoires. Chaque arbre pose une suite de questions (« le débit dépasse-t-il tel seuil ? ») ; la moyenne des votes réduit le surapprentissage et gère nativement les variables de nature hétérogène, ce qui en fait une référence solide sur données tabulaires.
+\item Le \textbf{gradient boosting} construit les arbres \emph{les uns après les autres}, chacun corrigeant les erreurs résiduelles du précédent. Cette correction progressive lui permet de capturer des frontières fines ; c'est le modèle qui s'est révélé le plus performant ici.
+\item Le \textbf{MLP} (perceptron multicouche) est un petit réseau de neurones (couches de 64 puis 32 unités). Il sert de point de comparaison « apprentissage profond », mais n'offre pas d'avantage décisif sur ce type de données tabulaires de taille modérée.
+\end{itemize}
+
+\section{La référence de détection d'anomalie}
+Puisque l'objectif inclut la détection d'outils \emph{inconnus}, nous ajoutons une référence qui n'apprend que le \textbf{trafic bénin} et signale tout écart : une \textbf{forêt d'isolation} (\emph{Isolation Forest}) et un \textbf{autoencodeur linéaire} fondé sur l'erreur de reconstruction par ACP. En théorie mieux adaptée à l'inconnu, cette approche sera confrontée aux faits au chapitre~\ref{chap:resultats}.
+
+\section{L'équilibrage à l'entraînement}
+Le jeu d'entraînement est rééquilibré par sous-échantillonnage, en conservant autant de flux pour chaque outil malveillant que de flux bénins. La validation et le test gardent leur répartition réelle, afin que les taux de fausses alertes mesurés soient représentatifs.
+
+\section{Le protocole d'évaluation}
+La crédibilité des chiffres dépend entièrement du protocole. Nous appliquons les règles suivantes :
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Séparation stricte} : le modèle et ses hyperparamètres sont fixés sur le train et la validation ; le test n'est utilisé qu'une seule fois, à la fin.
+\item \textbf{Seuil de décision} : il est réglé sur le \emph{bénin de validation} pour un taux cible de fausses alertes (1~\%), sans jamais être ajusté sur le test.
+\item \textbf{Intervalles de confiance} : les métriques de test sont accompagnées d'intervalles à 95~\% obtenus par \emph{bootstrap}, pour distinguer un écart réel d'une fluctuation.
+\end{itemize}
+\textbf{Réserve de transparence.} Lors de l'exploration, un paramètre du point de fonctionnement a d'abord été observé sur les mêmes données de test ; le protocole propre a ensuite été refait pour corriger ce biais, mais une partie de la conception reste informée par ces observations initiales. Nous le signalons par honnêteté.
+
+La figure~\ref{fig:protocole} schématise cette discipline : chaque sous-ensemble a un rôle unique et le test n'intervient qu'en toute fin de chaîne.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  b/.style={draw, rounded corners, align=center, minimum height=1cm, text width=2.7cm, inner sep=4pt, font=\small, fill=codebg},
+  a/.style={b, fill=codeblue!15},
+  fl/.style={-{Latex}, thick, codeblue}]
+\node[a] (src) at (0,0) {Jeu corrigé\\ (découpage temporel par source)};
+\node[b] (tr) at (-5.2,-2.3) {Train\\ \emph{(rééquilibré)}};
+\node[b] (va) at (0,-2.3) {Validation\\ \emph{(proportions réelles)}};
+\node[b] (te) at (5.2,-2.3) {Test\\ \emph{(utilisé une seule fois)}};
+\draw[fl] (src) -- (tr);
+\draw[fl] (src) -- (va);
+\draw[fl] (src) -- (te);
+\node[a] (m1) at (-5.2,-4.3) {Ajuste le modèle};
+\node[a] (m2) at (0,-4.3) {Fixe le seuil\\ @1~\% de fausses alertes};
+\node[a] (m3) at (5.2,-4.3) {Métriques\\ + IC 95~\% (bootstrap)};
+\draw[fl] (tr) -- (m1);
+\draw[fl] (va) -- (m2);
+\draw[fl] (te) -- (m3);
+\draw[fl, dashed] (m1) -- node[midway, below, font=\scriptsize]{modèle} (m2);
+\draw[fl, dashed] (m2) -- node[midway, below, font=\scriptsize]{+ seuil} (m3);
+\end{tikzpicture}
+\caption{Protocole d'évaluation : le modèle s'ajuste sur le train, le seuil se règle sur la validation, et le test — jamais touché avant — sert à la mesure finale avec intervalles de confiance.}
+\label{fig:protocole}
+\end{figure}
+
+\section{Les métriques}
+Le déséquilibre des classes interdit de se fier à l'exactitude seule. Nous privilégions :
+\begin{itemize}[leftmargin=1.5em]
+\item le \textbf{MCC} (coefficient de corrélation de Matthews), fiable même quand une classe est rare, retenu comme métrique principale ;
+\item l'\textbf{AUC} et la \textbf{PR-AUC}, qui mesurent la séparation globale ;
+\item le \textbf{rappel} (part des tunnels détectés) et le \textbf{taux de fausses alertes} (part du bénin signalé à tort), au point de fonctionnement choisi.
+\end{itemize}
+
+\textbf{Pourquoi le MCC ?} Le coefficient de Matthews résume les quatre cases de la matrice de confusion (vrais/faux positifs et négatifs) en un seul nombre compris entre $-1$ et $+1$ : $+1$ pour une prédiction parfaite, $0$ pour un tirage au hasard, $-1$ pour une prédiction systématiquement inversée. Contrairement à l'exactitude, il ne peut pas être « gonflé » en prédisant toujours la classe majoritaire — propriété essentielle lorsque le DoH bénin ne représente qu'une faible part des flux.
+
+\textbf{Pourquoi des intervalles de confiance ?} Un score mesuré sur un échantillon de test fini est une estimation, non une vérité absolue. Le \emph{bootstrap} consiste à ré-échantillonner le test avec remise des centaines de fois et à recalculer la métrique à chaque tirage : la dispersion obtenue fournit un intervalle à 95~\%. Deux modèles dont les intervalles se chevauchent ne peuvent pas être départagés de façon fiable — garde-fou contre la sur-interprétation d'un écart minime.
+
+\section{Les tests de généralisation}
+Trois dispositifs mesurent la robustesse au-delà du connu :
+\begin{enumerate}[leftmargin=1.6em]
+\item \textbf{Leave-one-tool-out} : on exclut un outil de l'entraînement et on le teste, pour simuler un outil nouveau au sein de CIRA.
+\item \textbf{Test externe HKD} : détection des trois outils jamais vus (dnstt, tcp-over-dns, tuns).
+\item \textbf{Analyse du taux de base} : projection du nombre de fausses alertes à l'échelle d'un réseau réel, où les tunnels sont rares.
+\end{enumerate}
+
+\section{Conclusion}
+Le protocole ainsi fixé — séparation stricte, seuil sur validation, intervalles de confiance, métriques adaptées — permet d'évaluer les modèles sans complaisance. Le chapitre suivant en présente les résultats.

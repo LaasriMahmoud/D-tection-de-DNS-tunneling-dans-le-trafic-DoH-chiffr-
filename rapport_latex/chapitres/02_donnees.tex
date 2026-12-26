@@ -1,0 +1,76 @@
+\chapter{Les jeux de données}
+\label{chap:donnees}
+\justifying
+
+\section{Introduction}
+Toute étude par apprentissage automatique vaut d'abord par la qualité et l'honnêteté de ses données. Ce chapitre présente les deux jeux utilisés : \textbf{CIRA-CIC-DoHBrw-2020}, qui sert à l'entraînement et au test principal, et \textbf{DoH-Tunnel-Traffic-HKD}, réservé à un test de généralisation indépendant. Il décrit leur provenance, leur contenu, les variables disponibles et leurs limites connues.
+
+\section{Pourquoi deux jeux de données}
+S'entraîner et se tester sur un même laboratoire mesure surtout la capacité du modèle à reconnaître ce laboratoire particulier. Pour éprouver une réelle capacité de détection, il faut un \textbf{juge indépendant}. Nous utilisons donc CIRA pour l'apprentissage et le test principal, et HKD — produit par une autre équipe, dans un autre environnement, avec d'\emph{autres} outils de tunneling — comme test de généralisation. Cette séparation est au cœur de la rigueur du projet (figure~\ref{fig:deuxjeux}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  jeu/.style={draw, thick, rounded corners, align=center, text width=4.6cm, inner sep=7pt, font=\small},
+  fl/.style={-{Latex}, thick, codeblue}]
+\node[jeu, fill=codeblue!10] (cira) {\textbf{CIRA-CIC-DoHBrw-2020}\\[2pt]
+  Bénin : Firefox, Chrome\\ Tunnels : iodine, dns2tcp, dnscat2\\[3pt]
+  \emph{Rôle : entraînement\\ + test principal}};
+\node[jeu, fill=codebg, right=2.4cm of cira] (hkd) {\textbf{DoH-Tunnel-Traffic-HKD}\\[2pt]
+  Pas de bénin\\ Tunnels : dnstt, tcp-over-dns, tuns\\[3pt]
+  \emph{Rôle : test de généralisation\\ (hors-distribution)}};
+\draw[fl] (cira.east) -- node[above, font=\scriptsize, align=center]{modèle\\ figé} (hkd.west);
+\end{tikzpicture}
+\caption{Deux jeux, deux rôles : CIRA pour apprendre et tester, HKD — autre équipe, autres outils, autre environnement — comme juge indépendant.}
+\label{fig:deuxjeux}
+\end{figure}
+
+\section{CIRA-CIC-DoHBrw-2020}
+Produit en 2020 par le \emph{Canadian Institute for Cybersecurity} (Université du Nouveau-Brunswick), ce jeu contient du trafic DoH généré en laboratoire, bénin et malveillant, puis résumé en \textbf{statistiques de flux} par l'outil \textbf{DoHMeter} (de la suite DoHlyzer). Nous utilisons les fichiers CSV de caractéristiques — et non les captures brutes (PCAP), trop volumineuses.
+
+\subsection{Trafic bénin et trafic malveillant}
+Le trafic \textbf{bénin} provient de deux navigateurs configurés en DoH (\textbf{Firefox} et \textbf{Chrome}). Le trafic \textbf{malveillant} est produit par trois outils de \emph{DNS tunneling} :
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{iodine} : établit un tunnel IP complet à travers le DNS ;
+\item \textbf{dns2tcp} : encapsule une connexion TCP (typiquement SSH) dans le DNS ;
+\item \textbf{dnscat2} : canal de commande et contrôle chiffré, conçu pour les tests d'intrusion.
+\end{itemize}
+
+\subsection{Deux niveaux de classification}
+Le jeu distingue deux tâches : le \textbf{niveau~1} oppose le DoH au trafic HTTPS non-DoH ; le \textbf{niveau~2}, principal, oppose le DoH \emph{bénin} au DoH \emph{malveillant}. La figure~\ref{fig:00_classes.png} montre la répartition des classes.
+
+\figem[0.8]{00_classes.png}{Répartition des classes dans CIRA : le DoH bénin est fortement minoritaire face au trafic malveillant.}
+
+\subsection{Un déséquilibre et des périodes de capture séparées}
+Deux propriétés du jeu auront des conséquences méthodologiques majeures (chapitre~\ref{chap:prep}). D'une part, le DoH bénin est \textbf{minoritaire} (de l'ordre de 7~\% des flux de niveau~2). D'autre part, chaque classe — et même chaque outil, et chaque navigateur — a été capturée sur \textbf{sa propre période}, sans chevauchement : le bénin de décembre~2019 à janvier~2020, les outils malveillants en mars-avril~2020. La figure~\ref{fig:01_dates_capture.png} illustre cette séparation temporelle, qui constitue une source de fuite d'information : la seule date d'un flux suffit alors à deviner sa classe.
+
+\figem[0.95]{01_dates_capture.png}{Dates de capture par classe et par outil : chaque catégorie occupe sa propre fenêtre temporelle, sans recouvrement.}
+
+\section{Les variables de flux}
+Chaque flux est décrit par environ \textbf{29 variables statistiques} calculées par DoHMeter, regroupées en quatre familles :
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Volume et débit} : durée du flux, octets envoyés et reçus, débits ;
+\item \textbf{Tailles de paquets} : moyenne, variance, médiane, mode, asymétrie, coefficient de variation ;
+\item \textbf{Instants des paquets} : statistiques des temps d'arrivée depuis le début du flux ;
+\item \textbf{Temps de réponse} : statistiques des délais entre requête et réponse.
+\end{itemize}
+À ces variables s'ajoutent des \textbf{identifiants} (adresses IP, ports, horodatage) qui, comme on le verra, doivent être écartés car ils décrivent le montage du laboratoire et non le comportement du trafic. La figure~\ref{fig:00_distributions.png} donne un aperçu des distributions de quelques variables clés.
+
+\figem[0.95]{00_distributions.png}{Distributions de variables représentatives (volumes, débits, tailles) selon la classe.}
+
+\section{DoH-Tunnel-Traffic-HKD}
+Produit en 2021 par l'Université d'Hokkaido (Japon), ce jeu contient le trafic de \textbf{trois outils absents de CIRA} : \textbf{dnstt}, \textbf{tcp-over-dns} et \textbf{tuns}. Les variables y sont extraites par le même outil (DoHlyzer), ce qui permet d'appliquer exactement le même traitement sans réextraction. Deux particularités en font un test exigeant :
+\begin{itemize}[leftmargin=1.5em]
+\item il ne contient \textbf{que des tunnels}, aucun trafic bénin : il mesure donc le \emph{taux de détection} d'outils inconnus, pas les fausses alertes ;
+\item il provient d'un \textbf{autre environnement de capture}, si bien qu'un échec sur HKD peut tenir autant aux outils nouveaux qu'au changement d'environnement — nuance qui sera discutée au chapitre~\ref{chap:resultats}.
+\end{itemize}
+Une version « augmentée » (chaque flux recopié vingt fois) a été volontairement \textbf{écartée} au profit des seuls flux réels, afin de ne pas gonfler artificiellement les effectifs.
+
+\section{Intégrité et validation}
+L'intégrité des archives CIRA a été vérifiée par leurs empreintes \textbf{MD5}, toutes conformes à celles publiées. Par ailleurs, les captures PCAP de HKD ont servi à \textbf{valider notre propre extracteur de variables} (chapitre~\ref{chap:vm}) : celui-ci reproduit les CSV publiés sans aucun écart sur les flux comparés, ce qui garantit la cohérence entre les données publiques et le trafic que nous capturerons ensuite dans nos machines virtuelles.
+
+\section{Limites connues des données}
+Ces jeux restent des données de laboratoire : trafic généré en 2019--2021, nombre limité d'outils, débits souvent fixes, proportions irréalistes (le malveillant y est majoritaire, à l'inverse de la réalité). Surtout, la séparation temporelle des classes et les particularités de collecte constituent autant de \textbf{fuites potentielles} qu'il faudra neutraliser. C'est l'objet du chapitre suivant.
+
+\section{Conclusion}
+CIRA fournit un socle riche mais piégé, HKD un juge indépendant mais partiel. La valeur scientifique du projet dépend de la capacité à exploiter ces données sans se laisser abuser par leurs artefacts — ce que le chapitre~\ref{chap:prep} traite en détail.

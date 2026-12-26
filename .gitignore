@@ -1,0 +1,35 @@
+# ----- Données volumineuses (3,8 Go : non versionnées) -----
+data/
+*.pcap
+*.pcapng
+
+# ----- Environnement Python -----
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# ----- Fichiers auxiliaires LaTeX -----
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.out
+*.toc
+*.lof
+*.lot
+*.synctex.gz
+*.bbl
+*.blg
+*.nav
+*.snm
+*.vrb
+rapport_latex/build.log
+
+# ----- Divers / OS -----
+.DS_Store
+Thumbs.db
+*.tmp

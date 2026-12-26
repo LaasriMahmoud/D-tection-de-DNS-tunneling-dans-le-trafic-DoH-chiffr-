@@ -1,0 +1,15 @@
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\markboth{Introduction générale}{Introduction générale}
+\justifying
+
+La généralisation du chiffrement sur Internet est une avancée majeure pour la vie privée, mais elle rebat les cartes de la défense des réseaux. Le \textbf{DNS over HTTPS} (DoH) en est un exemple emblématique : en dissimulant les requêtes DNS, autrefois en clair, à l'intérieur de trafic web chiffré, il empêche l'observation et le filtrage que pratiquaient les outils de sécurité traditionnels. Or ce même canal peut être détourné par un attaquant pour établir un \textbf{tunnel DNS} : un passage discret par lequel transitent des données volées ou les ordres d'un logiciel malveillant, le tout noyé dans un flux d'apparence légitime.
+
+\vspace{0.3cm}
+La question qui structure ce projet est la suivante : \emph{peut-on reconnaître un tunnel caché dans du DoH chiffré, sans le déchiffrer, uniquement à partir de la forme statistique du trafic} — tailles de paquets, durées, rythmes d'échange ? Cette approche, fondée sur l'\textbf{apprentissage automatique}, est séduisante car elle ne suppose aucun accès au contenu ; elle soulève néanmoins des difficultés méthodologiques importantes, au premier rang desquelles le risque d'apprendre des \textbf{artefacts du laboratoire} plutôt que le comportement réel des tunnels.
+
+\vspace{0.3cm}
+Ce rapport retrace l'intégralité de la démarche. Après avoir posé le cadre théorique et présenté les jeux de données, il détaille la préparation rigoureuse des données et, surtout, la mise au jour et la correction de quatre fuites d'information qui faussaient les résultats. Il expose ensuite les modèles retenus, le protocole d'évaluation, puis une analyse critique des performances : généralisation aux outils inconnus, comparaison à une référence de détection d'anomalie, et confrontation au problème du taux de base. Enfin, un \textbf{banc d'essai en machines virtuelles} permet de valider la chaîne complète sur du trafic réel, que nous générons et capturons nous-mêmes, afin de mesurer honnêtement ce que le modèle sait — et ne sait pas — faire hors du laboratoire.
+
+\vspace{0.3cm}
+Le document s'organise en huit chapitres : (1) contexte et cadre théorique ; (2) les jeux de données ; (3) la préparation des données et la correction des fuites ; (4) l'analyse exploratoire des données ; (5) la modélisation et le protocole d'évaluation ; (6) les résultats et leur analyse ; (7) le banc d'essai en machines virtuelles ; (8) la conclusion, les limites et les perspectives.

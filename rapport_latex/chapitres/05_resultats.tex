@@ -1,0 +1,106 @@
+\chapter{Résultats et analyse}
+\label{chap:resultats}
+\justifying
+
+\section{Introduction}
+Ce chapitre présente les résultats obtenus selon le protocole du chapitre~\ref{chap:modele}. Au-delà du score global sur CIRA, il insiste sur trois analyses qui en tempèrent fortement la portée : la généralisation aux outils inconnus, l'échec de la détection d'anomalie et le problème du taux de base.
+
+\section{Test sur CIRA (sources connues)}
+Avec les variables canoniques et le protocole propre, le \textbf{gradient boosting} obtient les résultats du tableau~\ref{tab:cira}. Les scores sont élevés mais ne reposent plus sur les artefacts : ils reflètent une réelle séparation entre DoH bénin et tunnels connus.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{X l}
+\toprule
+\textbf{Mesure} & \textbf{Valeur (IC 95~\%)} \\
+\midrule
+MCC (test) & \textbf{0,89} [0,885 ; 0,901] \\
+AUC (test) & 0,998 \\
+PR-AUC (malveillant) & 0,9998 \\
+Rappel (test) & 0,984 \\
+Fausses alertes (test) & 0,015 \\
+Rappel à 0,1~\% de fausses alertes & 0,922 \\
+\bottomrule
+\end{tabularx}
+\caption{Résultats du gradient boosting sur le test CIRA (variables canoniques, protocole propre).}
+\label{tab:cira}
+\end{table}
+
+La régression logistique échoue à ce niveau d'exigence (frontière non linéaire) ; le gradient boosting domine le Random Forest et le MLP.
+
+\section{Généralisation : les outils jamais vus}
+C'est le résultat central, et il est en demi-teinte. Le tableau~\ref{tab:generalisation} montre la détection d'outils absents de l'entraînement, soit exclus de CIRA (\emph{leave-one-tool-out}), soit issus de HKD.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{X l}
+\toprule
+\textbf{Outil jamais vu} & \textbf{Détection} \\
+\midrule
+tcp-over-dns (HKD) & \textasciitilde100~\% \\
+dnstt (HKD) & \textasciitilde51~\% \\
+tuns (HKD) & \textasciitilde22~\% (instable) \\
+iodine, dnscat2 (exclus de CIRA) & \textasciitilde90~\% \\
+dns2tcp (exclu de CIRA) & \textasciitilde48~\% \\
+\bottomrule
+\end{tabularx}
+\caption{Détection d'outils jamais vus à l'entraînement.}
+\label{tab:generalisation}
+\end{table}
+
+\figem[0.95]{03_jamais_vu.png}{Généralisation : détection des tunnels jamais vus (gauche) et fausses alertes sur un navigateur jamais vu (droite).}
+
+\textbf{Lecture honnête.} Le modèle détecte \emph{certains} outils inconnus, pas tous : un tunnel d'un type « favorable » peut passer. La détection d'un outil nouveau n'est donc \textbf{pas garantie}.
+
+\section{La détection d'anomalie ne résout pas le problème}
+En théorie mieux adaptée à l'inconnu, l'approche non supervisée échoue en pratique sur ces variables (tableau~\ref{tab:anomalie}) : les tunnels CIRA ressemblent trop au bénin pour être isolés à faible taux de fausses alertes. Ce résultat négatif, mais informatif, justifie l'approche supervisée.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{X l l}
+\toprule
+\textbf{Modèle} & \textbf{MCC test} & \textbf{Rappel @1~\% FA} \\
+\midrule
+Supervisé (gradient boosting) & 0,89 & 0,98 \\
+Anomalie — Isolation Forest & $\approx$ 0,00 & 0,01 \\
+Anomalie — autoencodeur (ACP) & 0,04 & 0,07 \\
+\bottomrule
+\end{tabularx}
+\caption{La détection d'anomalie sous-performe nettement le supervisé sur CIRA.}
+\label{tab:anomalie}
+\end{table}
+
+\section{Le problème du taux de base}
+À seuil fixé pour 1~\% de fausses alertes, sur un réseau fictif d'\textbf{un million de flux par jour}, le tableau~\ref{tab:tauxbase} projette le nombre d'alertes selon la rareté réelle des tunnels.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{X l l l}
+\toprule
+\textbf{Prévalence (tunnels/flux)} & \textbf{Précision} & \textbf{Alertes/jour} & \textbf{dont fausses} \\
+\midrule
+1 / 100 & 40~\% & $\approx$ 24\,300 & $\approx$ 14\,500 \\
+1 / 1\,000 & 6~\% & $\approx$ 15\,600 & $\approx$ 14\,600 \\
+1 / 10\,000 & 0,7~\% & $\approx$ 14\,700 & $\approx$ 14\,600 \\
+\bottomrule
+\end{tabularx}
+\caption{Projection à l'échelle réelle : même un bon modèle noie l'analyste sous les fausses alertes.}
+\label{tab:tauxbase}
+\end{table}
+
+\textbf{Conséquence.} Même avec une AUC de 0,998, le détecteur est \textbf{inutilisable seul à grande échelle} : les tunnels étant rares, l'écrasante majorité des alertes seraient fausses. Il doit être un filtre parmi d'autres, non une alarme autonome.
+
+\section{S'adapter à un nouvel environnement : la calibration}
+Sur un environnement bénin \textbf{inconnu} (un navigateur retiré de l'entraînement), le modèle brut produit \textbf{30 à 60~\% de fausses alertes}. En lui fournissant environ \textbf{200 flux bénins locaux} (moitié pour réentraîner, moitié pour régler le seuil), on retombe à \textbf{3 à 6~\%} pour un rappel d'environ 93~\% (figure~\ref{fig:03_calibration.png}). Régler le seul seuil ne suffit pas : le rappel chute alors vers 75--80~\%.
+
+\figem[0.95]{03_calibration.png}{Effet de la calibration par environnement : les fausses alertes chutent avec quelques centaines de flux bénins locaux.}
+
+\section{Stabilité et niveau 1}
+Sur cinq tirages d'entraînement, le gradient boosting canonique est stable (MCC $0,864 \pm 0,013$) ; en revanche, la détection de \emph{tuns} varie fortement d'un tirage à l'autre, chiffre à ne pas citer seul. Au \textbf{niveau~1} (DoH contre HTTPS), après correction du découpage, le modèle atteint un MCC de \textbf{0,97} et une AUC de \textbf{0,998} : le HTTPS ordinaire est rarement pris pour du DoH, le DoH bénin de Chrome étant un peu plus souvent manqué.
+
+\section{Conclusion}
+Après correction des fuites, la détection \textbf{fonctionne sur le connu} (MCC 0,89), mais \textbf{généralise mal à l'inconnu} et n'est \textbf{pas déployable seule} à grande échelle. La calibration par environnement ouvre une piste, qu'il reste à éprouver sur du trafic réel : c'est l'objet du banc d'essai en machines virtuelles.

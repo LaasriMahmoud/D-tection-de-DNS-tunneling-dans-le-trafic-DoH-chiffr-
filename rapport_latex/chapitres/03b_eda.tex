@@ -1,0 +1,31 @@
+\chapter{Analyse exploratoire des données}
+\label{chap:eda}
+\justifying
+
+\section{Introduction}
+Avant de modéliser, il est essentiel de \emph{comprendre} les données. L'\textbf{analyse exploratoire} (\emph{Exploratory Data Analysis}) est cette étape, préalable à tout modèle, où l'on interroge les données par le calcul et le graphique plutôt que par un algorithme d'apprentissage : quelles variables se ressemblent, les classes sont-elles séparables, les comportements diffèrent-ils d'un outil à l'autre ? Ce chapitre explore ainsi le jeu de niveau~2 corrigé (268\,835 flux, 17 variables canoniques) : redondance entre variables, séparabilité des classes, différences de comportement entre outils, et variables les plus discriminantes. Cette exploration éclaire les choix de modélisation du chapitre suivant et donne une intuition de ce que le modèle apprendra — sans jamais toucher au jeu de test, pour ne pas biaiser l'évaluation finale.
+
+\section{Corrélations entre variables}
+La figure~\ref{fig:eda_correlation.png} présente la matrice de corrélation de Spearman des 17 variables. On y repère des groupes fortement corrélés — par exemple les variables de volume et de débit, ou les statistiques de taille entre elles — ce qui confirme une certaine \textbf{redondance} déjà atténuée lors de la préparation (suppression des paires de corrélation supérieure à 0,95). Aucune variable n'est toutefois parfaitement corrélée à une autre : chacune apporte une part d'information.
+
+\figem[0.92]{eda_correlation.png}{Matrice de corrélation (Spearman) des 17 variables canoniques.}
+
+\section{Séparabilité des classes : projection PCA}
+Pour visualiser la structure en deux dimensions, on projette un échantillon de 6\,000 flux par \textbf{analyse en composantes principales} (figure~\ref{fig:eda_pca.png}). Le DoH bénin et le DoH malveillant occupent des régions largement distinctes, ce qui explique les bons scores obtenus sur CIRA ; mais leurs nuages \textbf{se recouvrent partiellement}, zone de recouvrement où se concentreront les erreurs et qui préfigure la difficulté de généralisation. La PCA, linéaire, ne capture qu'une partie de la séparation : les modèles non linéaires (forêts, boosting) exploiteront des frontières plus fines.
+
+\figem[0.82]{eda_pca.png}{Projection PCA du niveau~2 : les classes sont largement séparées mais se recouvrent en partie.}
+
+\textit{En pratique}, l'ACP cherche les deux directions selon lesquelles les flux varient le plus et y projette chaque flux : c'est un moyen de « photographier » en deux dimensions un nuage de points qui en compte dix-sept, au prix d'une perte d'information. Une bonne séparation \emph{visuelle} est un signe encourageant ; un recouvrement, un avertissement que la tâche n'est pas triviale.
+
+\section{Comportement par outil}
+La figure~\ref{fig:eda_boxplots.png} compare la distribution de quatre variables clés entre le trafic bénin et chaque outil de tunneling. Plusieurs écarts de \textbf{comportement} apparaissent : les tunnels dnscat2 et iodine produisent des flux nettement plus longs et plus volumineux, tandis que le bénin est bref et asymétrique. La position médiane des paquets dans le flux distingue elle aussi les outils. Ces différences confirment l'intuition de départ : un tunnel laisse une \textbf{empreinte de forme} différente d'une navigation — mais cette empreinte varie d'un outil à l'autre, ce qui annonce une détection inégale des outils inconnus.
+
+\figem[0.95]{eda_boxplots.png}{Distribution de variables clés par outil : les tunnels se distinguent du bénin, mais différemment selon l'outil.}
+
+\section{Variables les plus discriminantes}
+Enfin, la figure~\ref{fig:eda_importances.png} classe les variables selon leur importance dans un modèle d'ensemble (Random Forest). Les variables de \textbf{rythme} (position des paquets dans le flux) et de \textbf{volume} (durée, octets totaux) dominent, devant les statistiques fines de taille. Ce classement est cohérent avec l'analyse par outil : ce sont les grandeurs liées à la \emph{dynamique} du flux qui portent l'essentiel du signal, et non des détails susceptibles d'être des artefacts.
+
+\figem[0.82]{eda_importances.png}{Importance des variables (Random Forest) : le rythme et le volume des flux dominent.}
+
+\section{Conclusion}
+L'exploration confirme que les classes sont séparables sur CIRA, mais que cette séparation repose sur des comportements \textbf{propres à chaque outil} et comporte une zone de recouvrement. Les variables les plus utiles décrivent la dynamique du flux, ce qui est rassurant quant à l'absence d'artefacts résiduels. Ces constats guident la modélisation présentée au chapitre~\ref{chap:modele}.

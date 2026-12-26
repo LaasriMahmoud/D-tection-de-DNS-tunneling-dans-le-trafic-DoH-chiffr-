@@ -1,0 +1,97 @@
+\chapter{Banc d'essai en machines virtuelles}
+\label{chap:vm}
+\justifying
+
+\section{Introduction}
+Les jeux publics ne suffisent pas à juger un détecteur destiné au terrain. Ce chapitre décrit un \textbf{banc d'essai} que nous avons construit pour générer nous-mêmes du trafic DoH, bénin et malveillant, le capturer et confronter le modèle à un environnement qu'il n'a jamais vu.
+
+\section{But et portée}
+Le banc d'essai est une \textbf{validation contrôlée et indépendante}, une étape vers la production — mais non une mesure de production. Il permet de vérifier que la chaîne complète (génération → capture → extraction → décision) fonctionne sur du trafic réel, et de mesurer la détection et les fausses alertes dans un environnement neuf.
+
+\section{Architecture du laboratoire}
+Deux machines virtuelles, sur un réseau isolé (\emph{host-only}, 192.168.56.0/24), composent le banc (figure~\ref{fig:archivm}). Point essentiel : le trafic bénin et le trafic malveillant partent de la \textbf{même machine cliente}, afin que le modèle ne puisse pas reconnaître la machine au lieu du tunnel.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=1cm, inner sep=5pt},
+  vm/.style={draw, thick, rounded corners, align=center, minimum width=5.3cm, minimum height=3.6cm},
+  font=\small]
+\node[vm] (client) {};
+\node[above=0.05cm of client.north] {\textbf{VM Cliente} (192.168.56.10)};
+\node[box, fill=codebg] (nav) at ([yshift=0.9cm]client.center) {Navigateur + outils de tunnel\\ (iodine, dns2tcp, dnscat2, dnstt)};
+\node[box, fill=codeblue!15] (proxy) at ([yshift=-0.9cm]client.center) {Proxy DoH local\\ (\texttt{doh\_proxy.py}, 127.0.0.1:53)};
+\draw[-{Latex}] (nav) -- (proxy) node[midway, right] {\scriptsize DNS};
+
+\node[vm, right=3cm of client] (serveur) {};
+\node[above=0.05cm of serveur.north] {\textbf{VM Serveur} (192.168.56.30)};
+\node[box, fill=codeblue!15] (dnsdist) at ([yshift=0.9cm]serveur.center) {dnsdist\\ (façade DoH, 443, TLS)};
+\node[box, fill=codebg] (dnsmasq) at ([yshift=-0.9cm]serveur.center) {dnsmasq + serveurs de tunnel\\ (délégation par sous-domaine)};
+\draw[-{Latex}] (dnsdist) -- (dnsmasq);
+
+\draw[-{Latex}, thick, codeblue] (proxy.east) -- node[above, font=\scriptsize]{HTTPS / DoH} node[below, font=\scriptsize]{port 443} (dnsdist.west |- proxy.east);
+\node[font=\scriptsize, align=center] at ([yshift=-2.2cm]$(client.center)!0.5!(serveur.center)$) {capture \texttt{tcpdump} côté client (ens37) --- réseau host-only isolé};
+\end{tikzpicture}
+\caption{Architecture du banc d'essai : la cliente génère le trafic et le remonte en DoH vers le serveur, où il est capturé.}
+\label{fig:archivm}
+\end{figure}
+
+\section{Fonctionnement}
+Sur la cliente, soit le navigateur (trafic bénin), soit un outil de tunnel (trafic malveillant) émet des requêtes DNS. Un \textbf{proxy DoH local} les chiffre et les envoie au serveur sur le port~443, exactement comme un vrai client DoH. Sur le serveur, \textbf{dnsdist} déchiffre et transmet à \textbf{dnsmasq}, qui aiguille chaque requête : vers le bon serveur de tunnel pour un sous-domaine du lab, vers le DNS d'Internet pour un nom ordinaire (navigation réelle). On capture le flux 443 chiffré, puis l'extracteur recalcule les 17 variables et le détecteur se prononce.
+
+\section{Installation}
+Tout est scripté dans \texttt{vm/lab/}. Le \textbf{serveur} héberge \texttt{dnsdist}, \texttt{dnsmasq}, \texttt{iodine}, \texttt{dns2tcp}, \texttt{dnscat2} (Ruby) et \texttt{dnstt} (Go), avec un certificat TLS auto-signé et l'ouverture du port~443 dans le pare-feu du lab. La \textbf{cliente} exécute notre proxy DoH, un navigateur Chromium et les clients de tunnel, HTTP/3 étant désactivé pour maintenir le DoH en TCP. Plusieurs obstacles concrets ont été levés : pare-feu bloquant le 443, fonction \emph{proxy-dns} de cloudflared retirée (remplacée par un proxy Python maison), version de Go trop ancienne pour dnstt, dépendances Ruby de dnscat2.
+
+La figure~\ref{fig:cap_serveur.png} montre, sur le serveur, les quatre serveurs de tunnel et la façade DoH effectivement en écoute.
+
+\figem[0.98]{cap_serveur.png}{Capture réelle : les quatre outils de tunnel et la façade DoH (dnsdist, port~443) en écoute sur le serveur.}
+
+\section{L'extracteur de variables et sa validation}
+Les variables sont recalculées à partir des captures par \texttt{src/extracteur\_pcap.py}, qui reproduit les définitions de DoHlyzer. Sa validation contre les CSV publiés de HKD ne montre \textbf{aucun écart} sur les flux comparés : la mesure en VM est donc cohérente avec les données publiques. La figure~\ref{fig:cap_client_doh.png} illustre, côté client, la résolution effective à travers le proxy DoH et le trafic chiffré correspondant capturé vers le serveur.
+
+\figem[0.98]{cap_client_doh.png}{Capture réelle : résolution DNS via le proxy DoH local et trafic TCP/443 chiffré capturé vers le serveur.}
+
+\section{Campagne de captures}
+Cinq scénarios ont été joués et capturés ; le tableau~\ref{tab:captures} en donne les effectifs de flux extraits.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{X l l}
+\toprule
+\textbf{Capture} & \textbf{Flux extraits} & \textbf{Durée médiane} \\
+\midrule
+bénin & 21 & 82 s \\
+iodine & 46 & 65 s \\
+dns2tcp & 269 & 4 s \\
+dnstt & 109 & 4 s \\
+dnscat2 & 193 & 16 s \\
+\bottomrule
+\end{tabularx}
+\caption{Captures réelles du banc d'essai et flux extraits.}
+\label{tab:captures}
+\end{table}
+
+\section{Résultats sur trafic réel}
+Le modèle \textbf{figé, entraîné sur CIRA}, est appliqué tel quel, puis avec un seuil recalibré sur le bénin local (tableau~\ref{tab:vm}).
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{X l l l l l}
+\toprule
+\textbf{Réglage} & \textbf{Faux (bénin)} & \textbf{iodine} & \textbf{dns2tcp} & \textbf{dnstt} & \textbf{dnscat2} \\
+\midrule
+CIRA brut & \textbf{95~\%} & 96~\% & 63~\% & 82~\% & 84~\% \\
+Seuil recalibré local & 0~\% & 26~\% & 3~\% & 0~\% & 0~\% \\
+\bottomrule
+\end{tabularx}
+\caption{Détection (taux de flux signalés) et fausses alertes sur le trafic réel du banc.}
+\label{tab:vm}
+\end{table}
+
+\section{Analyse}
+C'est le résultat le plus instructif du projet. Le modèle figé \textbf{détecte bien les tunnels} (63--96~\%), y compris des outils nouveaux dans un environnement inédit ; mais il signale aussi \textbf{95~\% du trafic bénin} : dans notre environnement, jamais vu, il classe presque tout comme malveillant. C'est la confirmation empirique, sur du trafic réel, du \textbf{fossé de domaine} entre CIRA et un autre environnement. Recalibrer le seul seuil supprime les fausses alertes mais \textbf{fait s'effondrer la détection} : le bénin de nos VM obtient, sous le modèle CIRA, des scores aussi élevés que les tunnels, si bien qu'aucun seuil ne les sépare. La cause tient à ce que le bénin de nos VM passe par un proxy DoH et non par le DoH natif d'un navigateur : sa forme diffère de celle du bénin de CIRA. Un simple réglage de seuil ne suffit pas ; il faudrait un \textbf{réentraînement} avec un volume suffisant de bénin local — piste directement issue de l'étude de calibration du chapitre~\ref{chap:resultats}.
+
+\section{Conclusion}
+La chaîne complète fonctionne de bout en bout, et le test indépendant \textbf{confirme la thèse du rapport} : un modèle appris sur un laboratoire ne se transporte pas tel quel. Il détecte les tunnels, mais au prix de fausses alertes massives tant qu'il n'est pas réentraîné sur l'environnement cible.

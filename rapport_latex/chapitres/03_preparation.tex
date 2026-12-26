@@ -1,0 +1,100 @@
+\chapter{Préparation des données et correction des fuites}
+\label{chap:prep}
+\justifying
+
+\section{Introduction}
+Ce chapitre est le cœur méthodologique du projet. Une première version de la chaîne atteignait des scores quasi parfaits (de l'ordre de 99~\%) — un signal d'alarme plutôt qu'un succès. L'investigation a révélé que ces performances reposaient sur des \textbf{artefacts de laboratoire} et non sur le comportement des tunnels. Nous décrivons ici le nettoyage, la suppression des fuites par identifiants, puis les \textbf{quatre artefacts} mis au jour et corrigés, avant de présenter les variables finales, leur transformation et les découpages. La figure~\ref{fig:pipeprep} résume l'enchaînement de ces étapes, de la donnée brute au jeu d'entraînement prêt à l'emploi.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  b/.style={draw, rounded corners, align=center, minimum height=1cm, text width=2.7cm, inner sep=3pt, font=\small, fill=codebg},
+  a/.style={b, fill=codeblue!15},
+  fl/.style={-{Latex}, thick, codeblue}]
+% Rangée 1 (gauche -> droite)
+\node[a] (b1) {Données brutes\\ (DoHMeter)};
+\node[b, right=0.6cm of b1] (b2) {Nettoyage\\ (codes, doublons, ambigus)};
+\node[b, right=0.6cm of b2] (b3) {Suppression des identifiants (IP, ports, temps)};
+\node[a, right=0.6cm of b3] (b4) {Correction des\\ 4 artefacts};
+\draw[fl] (b1) -- (b2);
+\draw[fl] (b2) -- (b3);
+\draw[fl] (b3) -- (b4);
+% Rangée 2 (droite -> gauche, snake)
+\node[a, below=1.1cm of b4] (b5) {17 variables\\ canoniques};
+\node[b, left=0.6cm of b5] (b6) {Transformation\\ \texttt{log1p}};
+\node[b, left=0.6cm of b6] (b7) {Découpage temporel par source (70/15/15)};
+\node[a, left=0.6cm of b7] (b8) {Équilibrage\\ du seul train};
+\draw[fl] (b4) -- (b5);
+\draw[fl] (b5) -- (b6);
+\draw[fl] (b6) -- (b7);
+\draw[fl] (b7) -- (b8);
+\end{tikzpicture}
+\caption{Chaîne de préparation des données : du fichier brut de DoHMeter au jeu d'entraînement équilibré, en passant par la correction des fuites et des quatre artefacts.}
+\label{fig:pipeprep}
+\end{figure}
+
+\section{Nettoyage des données}
+Le nettoyage, implémenté dans \texttt{src/preparation.py}, applique dans l'ordre : le traitement des codes « non calculables » écrits par DoHMeter (\texttt{-1} et \texttt{-10}), la suppression des lignes incomplètes, l'élimination des doublons et des flux ambigus (mêmes variables dans deux classes), et le retrait des colonnes constantes. Un \textbf{journal de nettoyage} consigne, à chaque étape, le nombre de flux restants par classe, garantissant la traçabilité. Le niveau~2 corrigé comporte \textbf{268\,835 flux}, le niveau~1 environ \textbf{1\,021\,444 flux}.
+
+\section{La fuite par les identifiants}
+Les colonnes d'\textbf{identification} — adresses IP, ports, horodatage — décrivent \emph{comment et quand} les données ont été capturées, non le comportement du flux. Dans un laboratoire où chaque classe occupe sa propre fenêtre temporelle et ses propres machines, ces colonnes permettent de prédire la classe pour de mauvaises raisons.
+
+\textbf{Preuve.} Un modèle entraîné sur le \emph{seul} horodatage classe parfaitement les flux (exactitude équilibrée de 1,000) ; l'adresse IP source atteint 0,98. Ces colonnes sont donc des \textbf{fuites} et sont systématiquement exclues des variables des modèles. L'horodatage n'est conservé qu'à part, uniquement pour réaliser des découpages chronologiques.
+
+\section{Les quatre artefacts de laboratoire}
+Au-delà des identifiants, quatre défauts plus subtils faussaient les résultats. Le tableau~\ref{tab:artefacts} les résume ; les paragraphes suivants détaillent chacun.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{p{3.2cm} X X}
+\toprule
+\textbf{Artefact} & \textbf{Preuve} & \textbf{Correction} \\
+\midrule
+1. Deux octets de trop côté malveillant & Tailles 54/60/66 (bénin) vs 56/62/68 (malveillant) : interface de capture différente & Tailles ramenées au niveau IP \\
+2. Client et serveur inversés & Port source = 443 après coupure de flux (\textasciitilde50~\% des flux longs) & Client = côté sans le port 443 ; temps de réponse retirés \\
+3. Firefox au train, Chrome au test & Firefox capturé en décembre, Chrome en janvier & Découpage temporel par \emph{source} \\
+4. Niveau 1 sans DoH bénin en validation/test & Tout le DoH bénin dans le train & Découpage par \emph{origine} \\
+\bottomrule
+\end{tabularx}
+\caption{Les quatre artefacts identifiés et corrigés (code dans \texttt{src/canonique.py}).}
+\label{tab:artefacts}
+\end{table}
+
+\subsection{Artefact 1 — deux octets de trop}
+Un accusé de réception TCP mesure 40 ou 52 octets au niveau IP. Avec un en-tête Ethernet (14 octets), la capture affiche 54, 60 ou 66 ; avec un en-tête « Linux cooked » (16 octets), elle affiche 56, 62 ou 68. Or les tailles 54/60/66 n'apparaissent que dans le bénin, et 56/62/68 que dans le malveillant : ce sont les \emph{mêmes} paquets, capturés avec une interface différente qui ajoute 2 octets. Un modèle pouvait ainsi reconnaître la classe sans rien comprendre au tunnel. \textbf{Correction} : toutes les tailles sont ramenées au niveau IP, indépendant de l'interface.
+
+\subsection{Artefact 2 — client et serveur inversés}
+Après la coupure d'un flux (vers 120~s), DoHMeter prend parfois pour source le premier paquet suivant, qui peut être celui du serveur : octets envoyés et reçus se trouvent alors échangés, surtout pour les tunnels longs (iodine, dnscat2). \textbf{Correction} : le client est toujours défini comme le côté qui n'utilise pas le port 443 ; les temps de réponse, non recalculables de façon fiable, sont retirés.
+
+\subsection{Artefacts 3 et 4 — découpages biaisés}
+Firefox ayant été capturé en décembre et Chrome en janvier, l'ancien découpage chronologique global entraînait sur Firefox et testait sur Chrome : le modèle apprenait « Firefox~=~bénin » plutôt qu'un comportement. De même, au niveau~1, tout le DoH bénin tombait dans le train. \textbf{Correction} : le découpage temporel se fait \emph{à l'intérieur de chaque source} (navigateur ou outil) au niveau~2, et par \emph{origine} au niveau~1.
+
+\subsection{Effet mesurable de la correction}
+L'impact se lit directement sur le pouvoir discriminant d'une \emph{seule} variable. Avant correction, la taille modale des paquets (\texttt{PacketLengthMode}) séparait presque parfaitement les classes (AUC~0,99) ; après correction, elle ne suffit plus (0,66). La figure~\ref{fig:02_auc_une_variable.png} compare, avant et après, l'AUC obtenue avec une seule variable.
+
+\figem[0.9]{02_auc_une_variable.png}{Pouvoir discriminant d'une seule variable, avant et après correction : l'artefact de taille disparaît.}
+
+\section{Les variables canoniques}
+Pour que le modèle soit transportable et honnête, nous ne retenons que \textbf{17 variables « canoniques »} : recalculables à l'identique depuis n'importe quelle capture et indépendantes du laboratoire. Elles couvrent le volume et le débit, les statistiques de tailles de paquets et le rythme des paquets. Trois jeux sont comparés — \texttt{canonique} (les 17), \texttt{sans\_os} (sans les variables de taille liées au système d'exploitation) et \texttt{sans\_os\_ni\_coupure} (sans la durée ni le volume) — afin d'isoler l'effet d'éventuels artefacts résiduels.
+
+\section{Transformation des variables}
+Les volumes et débits, très étalés, sont « aplatis » par une transformation \texttt{log1p} avant l'entraînement, ce qui équilibre leur influence. La figure~\ref{fig:01_transformation.png} illustre l'effet de cette transformation sur une variable de volume.
+
+\figem[0.9]{01_transformation.png}{Effet de la transformation logarithmique sur une variable de volume (avant / après).}
+
+\section{Découpage et proximité des flux}
+Le découpage 70~/~15~/~15 (train~/~validation~/~test) est réalisé \textbf{avant} tout équilibrage, de façon chronologique et par source. Un risque demeure : un même tunnel produit de nombreux flux quasi identiques ; s'ils se répartissent entre train et test, le score est surestimé. La figure~\ref{fig:01_plus_proche_voisin.png} compare, pour chaque découpage, la distance de chaque flux de test à son plus proche voisin du train : le découpage temporel éloigne nettement le test du train, le rendant plus exigeant que le découpage aléatoire.
+
+\figem[0.85]{01_plus_proche_voisin.png}{Distance au plus proche voisin du train : le découpage temporel (retenu) est plus sévère que l'aléatoire.}
+
+\section{Équilibrage des classes}
+Le DoH bénin étant minoritaire, l'équilibrage est appliqué \textbf{uniquement au jeu d'entraînement} : la validation et le test conservent leur répartition réelle, condition indispensable à une évaluation honnête. La méthode retenue est le sous-échantillonnage par outil, qui conserve autant de flux pour chaque outil malveillant que de flux bénins.
+
+\section{Comparaison CIRA / HKD}
+La figure~\ref{fig:01_cira_contre_hkd.png} compare quelques variables clés entre CIRA et HKD. L'écart est important : les flux HKD sont plus longs, transportent plus d'octets et répartissent leurs paquets sur toute la durée du flux. Cet éloignement confirme que HKD constitue bien un test hors-distribution, mêlant outils nouveaux et environnement différent.
+
+\figem[0.95]{01_cira_contre_hkd.png}{Comparaison de variables clés entre CIRA (train) et HKD : HKD est nettement hors-distribution.}
+
+\section{Conclusion}
+La préparation des données est, dans ce projet, bien plus qu'une étape technique : c'est elle qui transforme un score illusoire de 99~\% en résultats honnêtes. Une fois les fuites supprimées et les variables canoniques fixées, on peut explorer ces données puis les modéliser sur des bases saines.

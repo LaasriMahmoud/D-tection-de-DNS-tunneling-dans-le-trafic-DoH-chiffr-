@@ -1,0 +1,29 @@
+\pageliminaire{Résumé}{
+\justifying
+Le \textbf{DNS over HTTPS} (DoH) chiffre les requêtes DNS dans du trafic web, protégeant la vie privée mais offrant aussi à un attaquant un canal discret pour faire passer un \textbf{tunnel DNS} (exfiltration de données, commande et contrôle de maliciels). Ce projet étudie la détection de ces tunnels dans le DoH chiffré, uniquement à partir des \textbf{statistiques de flux}, sans déchiffrement.
+
+\vspace{0.3cm}
+À partir du jeu de données de référence \textbf{CIRA-CIC-DoHBrw-2020} et d'un jeu de test externe (\textbf{DoH-Tunnel-Traffic-HKD}), notre contribution principale est d'avoir \textbf{identifié et corrigé quatre artefacts de laboratoire} qui gonflaient artificiellement les performances. Après correction, un modèle de \textbf{gradient boosting} atteint un MCC de 0,89 sur le test, avec environ 98~\% de rappel et 1,5~\% de fausses alertes. Trois analyses tempèrent ce résultat : la \textbf{généralisation aux outils jamais vus} est très inégale, une \textbf{référence de détection d'anomalie} échoue, et l'\textbf{analyse du taux de base} montre qu'à l'échelle d'un réseau réel le détecteur produirait des milliers de fausses alertes par jour.
+
+\vspace{0.3cm}
+Un \textbf{banc d'essai en machines virtuelles} a enfin permis de générer, capturer et évaluer du trafic réel : le modèle entraîné sur CIRA détecte les tunnels (63--96~\%) mais signale 95~\% du trafic bénin d'un environnement nouveau, confirmant empiriquement les limites de généralisation et la nécessité d'une calibration par environnement.
+
+\vspace{0.4cm}
+\noindent\textbf{Mots-clés :} DNS tunneling, DoH, apprentissage automatique, détection d'intrusion, fuite de données, gradient boosting, MITRE ATT\&CK, généralisation, calibration.
+}
+
+\pageliminaire{Abstract}{
+\justifying
+\selectlanguage{english}
+\textbf{DNS over HTTPS} (DoH) encrypts DNS queries inside web traffic, protecting privacy but also giving an attacker a covert channel to carry a \textbf{DNS tunnel} (data exfiltration, malware command and control). This project investigates the detection of such tunnels within encrypted DoH, using \textbf{flow statistics only}, without decryption.
+
+\vspace{0.3cm}
+Using the reference dataset \textbf{CIRA-CIC-DoHBrw-2020} and an external test set (\textbf{DoH-Tunnel-Traffic-HKD}), our main contribution is the identification and correction of \textbf{four laboratory artefacts} that artificially inflated performance. After correction, a \textbf{gradient boosting} model reaches an MCC of 0.89 on the test set, with about 98\% recall and 1.5\% false alarms. Three analyses temper this result: \textbf{generalisation to unseen tools} is highly uneven, an \textbf{anomaly-detection baseline} fails, and a \textbf{base-rate analysis} shows that at real network scale the detector would raise thousands of false alarms per day.
+
+\vspace{0.3cm}
+A \textbf{virtual-machine testbed} was finally used to generate, capture and evaluate real traffic: the CIRA-trained model detects tunnels (63--96\%) but flags 95\% of benign traffic in a new environment, empirically confirming the generalisation limits and the need for per-environment calibration.
+
+\vspace{0.4cm}
+\noindent\textbf{Keywords:} DNS tunneling, DoH, machine learning, intrusion detection, data exfiltration, gradient boosting, MITRE ATT\&CK, generalisation, calibration.
+\selectlanguage{french}
+}

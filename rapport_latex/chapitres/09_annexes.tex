@@ -1,0 +1,40 @@
+\chapter{Annexes}
+\justifying
+
+\section{Environnement logiciel et reproductibilité}
+Le projet est entièrement reproductible. L'environnement Python repose sur les versions figées dans \texttt{requirements.txt} (pandas~3.1.1, scikit-learn~1.9.1, numpy~2.5.5, imbalanced-learn~0.14.2, pyarrow~26.0.1, matplotlib~3.11.2). Les jeux corrigés et les résultats se régénèrent par :
+\begin{lstlisting}
+python src/construire_v2.py donnees      # l2_v2, l1_v2, hkd_v2
+python src/construire_v2.py resultats    # modeles, calibration, stabilite
+python src/analyse_avancee.py            # anomalie, IC, taux de base
+python src/figures_eda.py                # figures d'analyse exploratoire
+python src/figures_captures.py           # captures du banc d'essai (images)
+python -m unittest discover tests        # 7 tests automatiques
+\end{lstlisting}
+
+\section{Commandes principales du banc d'essai}
+Mise en place et capture dans les machines virtuelles (depuis \texttt{vm/lab/}) :
+\begin{lstlisting}
+# Serveur (192.168.56.30)
+bash serveur.sh setup ; bash serveur.sh start
+# Client (192.168.56.10)
+bash client.sh setup ; bash client.sh start
+bash scenario.sh benin   240 ~/captures/c_benin.pcap
+bash scenario.sh iodine  180 ~/captures/c_iodine.pcap
+# Detection (sur le PC, apres rapatriement des captures)
+python src/detecter.py entrainer
+python src/vm_evaluer.py <dossier_captures>
+\end{lstlisting}
+
+\section{Organisation des fichiers du projet}
+\begin{itemize}[leftmargin=1.5em]
+\item \texttt{src/} : préparation, variables canoniques, extracteur PCAP, modèles, analyses, détecteur.
+\item \texttt{notebooks/} : description des données (00), préparation (01), correction des artefacts (02), modèles et généralisation (03).
+\item \texttt{data/processed/} : jeux prêts (\texttt{l2\_v2}, \texttt{l1\_v2}, \texttt{hkd\_v2}) et résultats (\texttt{resultats\_*.csv}).
+\item \texttt{vm/lab/} : scripts d'installation et de capture du banc d'essai.
+\item \texttt{tests/} : tests automatiques (extracteur, corrections, découpages).
+\item \texttt{figures/} : graphiques des notebooks utilisés dans ce rapport.
+\end{itemize}
+
+\section{Correspondance avec le référentiel MITRE ATT\&CK}
+Le tableau~\ref{tab:attack} (chapitre~\ref{chap:contexte}) résume les techniques couvertes : T1071.004 (DNS comme protocole applicatif), T1572 (tunneling de protocole), T1048 (exfiltration par protocole alternatif) et T1001 (obscurcissement des données via le chiffrement DoH).

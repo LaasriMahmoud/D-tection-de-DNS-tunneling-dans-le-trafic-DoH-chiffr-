@@ -1,0 +1,121 @@
+\chapter{Contexte général et cadre théorique}
+\label{chap:contexte}
+\justifying
+
+\section{Introduction}
+Ce chapitre pose les fondations du projet. Il rappelle le rôle du DNS, explique en quoi le DoH transforme la visibilité du réseau, décrit la menace que constitue le \emph{DNS tunneling}, puis présente l'approche par apprentissage automatique retenue pour le détecter. Il se termine par la problématique, les objectifs, la cartographie de la menace selon le référentiel MITRE ATT\&CK et la méthodologie adoptée.
+
+\section{Le DNS : l'annuaire d'Internet}
+Le \textbf{DNS} (\emph{Domain Name System}) est le service qui traduit un nom lisible par l'humain, comme \texttt{exemple.com}, en une adresse IP exploitable par les machines. Chaque consultation d'un site, chaque envoi de courriel déclenche une ou plusieurs requêtes DNS. Historiquement, ces requêtes circulent \textbf{en clair} sur le réseau (port~53, UDP ou TCP) : n'importe quel équipement intermédiaire peut les lire, les journaliser ou les filtrer. Cette visibilité est la pierre angulaire de nombreux dispositifs de sécurité : filtrage de domaines malveillants, détection d'exfiltration, analyse comportementale.
+
+\section{Le DNS over HTTPS (DoH)}
+Pour protéger la vie privée des utilisateurs, le \textbf{DoH} (\emph{DNS over HTTPS}, normalisé par la RFC~8484) encapsule les requêtes DNS dans des échanges \textbf{HTTPS chiffrés}, sur le port~443, indiscernables d'une navigation web ordinaire. L'observateur du réseau ne voit plus ni les noms demandés ni les réponses : il ne distingue qu'un flux TLS vers un résolveur. Le bénéfice en matière de confidentialité est réel ; le revers est une \textbf{perte de visibilité} pour le défenseur, qui ne peut plus inspecter le DNS comme auparavant.
+
+\section{Le DNS tunneling et la menace}
+Le \textbf{DNS tunneling} détourne le protocole DNS de sa fonction d'annuaire pour en faire un \textbf{canal de transport de données arbitraires}. L'attaquant encode l'information à transmettre dans les champs des requêtes et des réponses DNS (noms de sous-domaines, enregistrements TXT, NULL, etc.). Comme le DNS est presque toujours autorisé à sortir d'un réseau, même fortement cloisonné, ce canal offre deux usages offensifs majeurs :
+
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{L'exfiltration de données} : des fichiers, des identifiants ou des documents confidentiels sont découpés en fragments dissimulés dans des requêtes DNS, et reconstitués côté attaquant.
+\item \textbf{La commande et le contrôle} (\emph{C2}) : un maliciel installé sur une machine compromise reçoit ses ordres et renvoie ses résultats via le DNS, assurant un pilotage furtif et persistant.
+\end{itemize}
+
+Plusieurs outils publics mettent en œuvre ces techniques : \textbf{iodine} (tunnel IP complet), \textbf{dns2tcp} (encapsulation d'une connexion TCP), \textbf{dnscat2} (canal de commande chiffré), ou encore \textbf{dnstt}, \textbf{tcp-over-dns} et \textbf{tuns}. Ils diffèrent par leur encodage, leur débit et leur régularité, mais partagent une même signature de fond : un échange soutenu et bidirectionnel, très éloigné du profil d'une résolution DNS légitime.
+
+\subsection{Anatomie d'un tunnel DNS}
+Concrètement, l'outil de tunnel découpe la donnée à transmettre en petits fragments, les \textbf{encode} (souvent en Base32 ou Base64) et les place dans les \textbf{étiquettes de sous-domaine} d'un nom appartenant à l'attaquant, par exemple \texttt{MRSWMYLS.tunnel.attaquant.com}. Ce nom traverse le réseau comme une requête DNS ordinaire ; le résolveur, ne sachant pas répondre, la transmet jusqu'au \textbf{serveur de noms faisant autorité} pour ce domaine — contrôlé par l'attaquant — qui \textbf{décode} le fragment et renvoie à son tour des données dans la réponse (champs TXT, NULL, CNAME). En répétant l'opération, les deux extrémités reconstituent un canal de communication complet. Transporté en DoH, tout cet échange est en outre chiffré dans du HTTPS (figure~\ref{fig:tunnel}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  b/.style={draw, rounded corners, align=center, minimum height=1.05cm, text width=2.6cm, inner sep=4pt, font=\small, fill=codebg},
+  a/.style={b, fill=codeblue!15},
+  fl/.style={-{Latex}, thick, codeblue}]
+\node[a] (d) {Données à exfiltrer / ordres C2};
+\node[b, right=1.1cm of d] (e) {Encodage en sous-domaines DNS};
+\node[a, right=1.1cm of e] (c) {Client DoH\\ (HTTPS 443)};
+\node[b, below=1.2cm of c] (r) {Résolveur DoH public};
+\node[a, left=1.1cm of r] (s) {Serveur de l'attaquant : décodage};
+\draw[fl] (d) -- (e);
+\draw[fl] (e) -- (c);
+\draw[fl] (c) -- node[right, font=\scriptsize, align=left]{chiffré,\\ invisible au\\ défenseur} (r);
+\draw[fl] (r) -- node[above, font=\scriptsize]{DNS} (s);
+\end{tikzpicture}
+\caption{Anatomie d'un tunnel DNS encapsulé dans du DoH : la donnée est encodée dans des noms, chiffrée en HTTPS, puis décodée par le serveur de l'attaquant.}
+\label{fig:tunnel}
+\end{figure}
+
+\section{Pourquoi le DoH aggrave le problème}
+Un tunnel DNS classique, en clair, reste détectable par l'inspection du contenu des requêtes. Transporté dans du \textbf{DoH}, il devient \textbf{chiffré et invisible} aux outils d'inspection DNS traditionnels : impossible de lire les noms, impossible d'appliquer des listes de blocage par domaine. Le défenseur est contraint de raisonner \textbf{sans le contenu}, à partir des seules caractéristiques observables du flux chiffré. C'est précisément le cadre de ce projet : détecter un tunnel \emph{à travers} le chiffrement, par la forme du trafic.
+
+\section{La détection par apprentissage automatique}
+Faute d'accès au contenu, l'approche retenue consiste à décrire chaque \textbf{flux} par un ensemble de \textbf{caractéristiques statistiques} — durée, nombre et taille des paquets, débits, rythme des échanges — puis à entraîner un modèle d'\textbf{apprentissage automatique} à distinguer le DoH bénin du DoH malveillant. L'intuition est qu'un tunnel, qui transporte un volume de données soutenu et régulier, laisse une empreinte différente de celle d'une navigation, faite de rafales courtes et asymétriques. Cette approche ne suppose aucun déchiffrement ; sa principale difficulté, longuement traitée au chapitre~\ref{chap:prep}, est d'éviter que le modèle n'apprenne des \textbf{artefacts de collecte} au lieu du comportement réel des tunnels.
+
+\section{Problématique et objectifs}
+\textbf{Problématique.} Peut-on reconnaître de façon fiable un tunnel DNS dissimulé dans du trafic DoH chiffré, uniquement à partir des statistiques de flux, et ce détecteur résiste-t-il à des outils et des environnements qu'il n'a jamais vus ?
+
+\vspace{0.2cm}
+\textbf{Objectifs.} Le projet poursuit quatre objectifs :
+\begin{enumerate}[leftmargin=1.6em]
+\item \textbf{Niveau 1} : distinguer le trafic DoH du trafic HTTPS ordinaire.
+\item \textbf{Niveau 2} (principal) : distinguer le DoH bénin du DoH malveillant (tunnel).
+\item \textbf{Généralisation} : mesurer la capacité à détecter des outils de tunneling absents de l'entraînement.
+\item \textbf{Évaluation réaliste} : comparer plusieurs modèles, analyser leur utilisabilité réelle (taux de fausses alertes, taux de base) et valider la chaîne sur du trafic généré en laboratoire virtuel.
+\end{enumerate}
+
+\section{Positionnement selon le référentiel MITRE ATT\&CK}
+La menace étudiée correspond à des techniques répertoriées dans la matrice \textbf{MITRE ATT\&CK}, référentiel standard des tactiques et techniques adverses. Le tableau~\ref{tab:attack} situe le DNS tunneling via DoH dans ce cadre.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Tactique} & \textbf{Technique (identifiant ATT\&CK)} & \textbf{Lien avec le projet} \\
+\midrule
+Commande et contrôle & T1071.004 — \emph{Application Layer Protocol: DNS} & Pilotage d'un maliciel via le DNS \\
+Commande et contrôle & T1572 — \emph{Protocol Tunneling} & Encapsulation de données dans le DNS \\
+Exfiltration & T1048 — \emph{Exfiltration Over Alternative Protocol} & Vol de données par le canal DNS \\
+Évasion de défense & T1001 — \emph{Data Obfuscation} & Dissimulation dans un flux chiffré (DoH) \\
+\bottomrule
+\end{tabularx}
+\caption{Positionnement de la menace selon MITRE ATT\&CK}
+\label{tab:attack}
+\end{table}
+
+Ces quatre techniques forment une chaîne cohérente : l'attaquant \emph{obfusque} ses données (T1001), les \emph{encapsule} dans le protocole DNS (T1572) et s'en sert comme \emph{protocole applicatif} de commande (T1071.004) ou comme \emph{canal alternatif d'exfiltration} (T1048). Le DoH ajoute une couche de chiffrement par-dessus l'ensemble, ce qui renforce la tactique d'évasion. C'est précisément cette combinaison que le détecteur doit repérer sans accéder au contenu.
+
+\section{Méthodologie adoptée}
+La démarche se déroule en deux grandes phases (figure~\ref{fig:methodo}). La première, \textbf{hors ligne}, s'appuie sur des jeux de données publics : préparation rigoureuse, correction des fuites, entraînement et évaluation des modèles, analyse de la généralisation. La seconde, \textbf{en ligne}, construit un \textbf{banc d'essai en machines virtuelles} pour générer du trafic réel, bénin et malveillant, le capturer et confronter le détecteur à un environnement indépendant. Le modèle issu de la première phase est \emph{figé}, puis éprouvé tel quel dans la seconde : c'est la condition d'un test honnête. Chaque résultat est accompagné d'un protocole explicite et, lorsque c'est pertinent, d'intervalles de confiance, afin d'éviter toute sur-interprétation.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  b/.style={draw, rounded corners, align=center, minimum height=1.05cm, text width=2.5cm, inner sep=3pt, font=\small, fill=codebg},
+  a/.style={b, fill=codeblue!15},
+  fl/.style={-{Latex}, thick, codeblue}]
+% Phase hors-ligne
+\node[a] (p1) {Jeux publics\\ (CIRA, HKD)};
+\node[b, right=0.7cm of p1] (p2) {Préparation \&\\ correction des fuites};
+\node[b, right=0.7cm of p2] (p3) {Entraînement\\ des modèles};
+\node[a, right=0.7cm of p3] (p4) {Évaluation \&\\ généralisation};
+\draw[fl] (p1) -- (p2);
+\draw[fl] (p2) -- (p3);
+\draw[fl] (p3) -- (p4);
+% Phase en-ligne (sous p4, snake)
+\node[a, below=1.3cm of p4] (q1) {Banc VM :\\ génération};
+\node[b, left=0.7cm of q1] (q2) {Capture\\ (tcpdump)};
+\node[b, left=0.7cm of q2] (q3) {Extraction\\ des 17 variables};
+\node[a, left=0.7cm of q3] (q4) {Décision du\\ détecteur};
+\draw[fl] (p4) -- node[right, font=\scriptsize, align=left]{modèle\\ figé} (q1);
+\draw[fl] (q1) -- (q2);
+\draw[fl] (q2) -- (q3);
+\draw[fl] (q3) -- (q4);
+\node[font=\footnotesize\itshape, codeblue] at ([yshift=0.35cm]$(p1.north)!0.5!(p4.north)$) {Phase hors ligne — jeux de données publics};
+\node[font=\footnotesize\itshape, codeblue] at ([yshift=-0.55cm]$(q1.south)!0.5!(q4.south)$) {Phase en ligne — banc d'essai en machines virtuelles};
+\end{tikzpicture}
+\caption{Méthodologie en deux phases : une phase hors ligne sur données publiques produit un modèle figé, éprouvé ensuite sur du trafic réel généré en laboratoire virtuel.}
+\label{fig:methodo}
+\end{figure}
+
+\section{Conclusion}
+Le DoH déplace la bataille de la détection : le contenu DNS n'étant plus lisible, il faut raisonner sur la forme du trafic chiffré. L'apprentissage automatique offre une voie prometteuse, à condition d'une méthodologie irréprochable pour ne pas confondre le comportement des tunnels avec les particularités du laboratoire. Le chapitre suivant présente les jeux de données sur lesquels repose toute l'étude.

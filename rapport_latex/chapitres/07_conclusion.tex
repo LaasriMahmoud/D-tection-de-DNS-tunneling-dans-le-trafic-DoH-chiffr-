@@ -1,0 +1,57 @@
+\chapter{Conclusion, limites et perspectives}
+\label{chap:conclusion}
+\justifying
+
+\section{Bilan du projet}
+Ce projet a traité la détection de tunnels DNS dissimulés dans du trafic DoH chiffré, à partir des seules statistiques de flux. Sa trajectoire est révélatrice : partant de scores illusoires de 99~\%, l'investigation a mis au jour et corrigé \textbf{quatre artefacts de laboratoire}, ramenant les performances à un niveau \textbf{honnête mais modeste}. Le message central est que cette détection \textbf{fonctionne sur le connu, généralise mal à l'inconnu, et n'est pas déployable seule} à grande échelle sans calibration ni intégration à d'autres signaux.
+
+Le tableau~\ref{tab:synthese} récapitule les enseignements chiffrés qui soutiennent ce bilan.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Question} & \textbf{Réponse mesurée} \\
+\midrule
+Détection sur outils connus (CIRA) & MCC 0,89 ; rappel 98~\% ; 1,5~\% de fausses alertes \\
+Généralisation aux outils jamais vus & Très inégale : de 22~\% à 100~\% selon l'outil \\
+Détection d'anomalie non supervisée & Échec (MCC $\approx$ 0) sur ces variables \\
+Déployabilité à grande échelle & Non : le taux de base noie l'analyste sous les fausses alertes \\
+Test sur trafic réel (banc VM) & Tunnels détectés (63--96~\%) mais 95~\% du bénin signalé à tort \\
+Remède identifié & Réentraînement/calibration sur du bénin local de l'environnement cible \\
+\bottomrule
+\end{tabularx}
+\caption{Synthèse des résultats clés du projet.}
+\label{tab:synthese}
+\end{table}
+
+\section{Apports}
+\begin{itemize}[leftmargin=1.5em]
+\item Une \textbf{étude méthodologique rigoureuse} : identification et preuve de quatre fuites que la plupart des travaux sur ce dataset ignorent.
+\item Un \textbf{protocole d'évaluation honnête} : découpage temporel, seuil fixé sur la validation, intervalles de confiance, métriques adaptées au déséquilibre.
+\item Une \textbf{analyse d'utilisabilité réelle} rarement présentée : généralisation aux outils inconnus, référence de détection d'anomalie, et surtout l'effet du taux de base.
+\item Un \textbf{banc d'essai en machines virtuelles} complet, de la génération du trafic à la décision, validant la chaîne sur du trafic réel.
+\end{itemize}
+
+\section{Limites}
+Nous assumons les faiblesses du travail, car les cacher serait contraire à sa démarche :
+\begin{itemize}[leftmargin=1.5em]
+\item \textbf{Diversité du bénin insuffisante} : deux navigateurs, un seul laboratoire ; la preuve de généralisation à un vrai réseau reste limitée.
+\item \textbf{Généralisation inégale} : la détection d'outils inconnus va de 22~\% à 100~\%.
+\item \textbf{Taux de base} : à l'échelle réelle, le détecteur seul noie l'analyste sous les fausses alertes.
+\item \textbf{Latence} : un flux n'est jugé qu'une fois terminé (jusqu'à \textasciitilde2~min), trop tard pour bloquer un canal de commande en temps réel.
+\item \textbf{Réalisme du banc VM} : le bénin y passe par un proxy et non par un navigateur natif, et ne reproduit ni la diversité ni les taux réalistes d'un vrai réseau.
+\end{itemize}
+
+\section{Perspectives}
+\begin{itemize}[leftmargin=1.5em]
+\item Enrichir le \textbf{trafic bénin} (navigateur natif, plusieurs systèmes) et allonger les captures pour tester la \textbf{vraie calibration} par réentraînement.
+\item Évaluer des scénarios d'\textbf{évasion} (tunnel ralenti imitant une navigation).
+\item Étudier l'\textbf{apprentissage continu} par environnement et sa robustesse à l'empoisonnement.
+\item Compléter par l'\textbf{explicabilité} (SHAP) du meilleur modèle et une analyse fine des erreurs.
+\item Intégrer le détecteur comme \textbf{un signal parmi d'autres} dans une chaîne de supervision, plutôt que comme alarme autonome.
+\end{itemize}
+
+\section{Conclusion générale}
+En définitive, ce travail illustre une leçon fondamentale de la science des données appliquée à la sécurité : \emph{un bon score n'a de valeur que si l'on a vérifié ce que le modèle regarde}. La détection de DoH malveillant par apprentissage automatique est prometteuse, mais sa mise en œuvre responsable exige rigueur méthodologique, lucidité sur les limites, et validation en conditions réelles — trois exigences auxquelles ce projet s'est efforcé de répondre.
