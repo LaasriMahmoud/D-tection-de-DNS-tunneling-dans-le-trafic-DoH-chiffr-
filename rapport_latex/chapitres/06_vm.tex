@@ -93,5 +93,28 @@ Seuil recalibré local & 0~\% & 26~\% & 3~\% & 0~\% & 0~\% \\
 \section{Analyse}
 C'est le résultat le plus instructif du projet. Le modèle figé \textbf{détecte bien les tunnels} (63--96~\%), y compris des outils nouveaux dans un environnement inédit ; mais il signale aussi \textbf{95~\% du trafic bénin} : dans notre environnement, jamais vu, il classe presque tout comme malveillant. C'est la confirmation empirique, sur du trafic réel, du \textbf{fossé de domaine} entre CIRA et un autre environnement. Recalibrer le seul seuil supprime les fausses alertes mais \textbf{fait s'effondrer la détection} : le bénin de nos VM obtient, sous le modèle CIRA, des scores aussi élevés que les tunnels, si bien qu'aucun seuil ne les sépare. La cause tient à ce que le bénin de nos VM passe par un proxy DoH et non par le DoH natif d'un navigateur : sa forme diffère de celle du bénin de CIRA. Un simple réglage de seuil ne suffit pas ; il faudrait un \textbf{réentraînement} avec un volume suffisant de bénin local — piste directement issue de l'étude de calibration du chapitre~\ref{chap:resultats}.
 
+\section{Difficultés rencontrées et solutions}
+Monter une chaîne DoH complète s'est heurté à plusieurs obstacles concrets, dont la résolution fait partie des apports pratiques du projet (tableau~\ref{tab:difficultes}). Nous les consignons par souci de reproductibilité : ce sont autant d'écueils qu'une équipe reprenant le banc d'essai rencontrerait.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Problème} & \textbf{Cause et solution} \\
+\midrule
+Captures bénignes vides (0~octet) & Connexion unique du proxy saturée : remplacée par un \textbf{pool de 16 connexions} dans \texttt{doh\_proxy.py} \\
+Trafic non chiffré en DoH & \texttt{systemd-resolved} court-circuitait le proxy : \texttt{resolv.conf} forcé sur \texttt{127.0.0.1} \\
+Filtre de capture corrompu & Guillemets imbriqués dans le SSH : capture lancée depuis un \textbf{script sur la VM} \\
+Façade DoH injoignable & Pare-feu bloquant le port~443 : règle \texttt{ufw} limitée au réseau du labo \\
+cloudflared inutilisable & Fonction \emph{proxy-dns} retirée : remplacée par un \textbf{proxy DoH Python} maison \\
+dnstt ne compile pas & Version de Go trop ancienne : installation de \textbf{Go~1.23} \\
+dnscat2 (Ruby) en échec & Dépendances manquantes : installation directe des gems requis \\
+\bottomrule
+\end{tabularx}
+\caption{Principales difficultés techniques du banc d'essai et leur résolution.}
+\label{tab:difficultes}
+\end{table}
+
 \section{Conclusion}
 La chaîne complète fonctionne de bout en bout, et le test indépendant \textbf{confirme la thèse du rapport} : un modèle appris sur un laboratoire ne se transporte pas tel quel. Il détecte les tunnels, mais au prix de fausses alertes massives tant qu'il n'est pas réentraîné sur l'environnement cible.

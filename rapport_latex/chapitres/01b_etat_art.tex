@@ -1,0 +1,66 @@
+\chapter{État de l'art et travaux connexes}
+\label{chap:etatart}
+\justifying
+
+\section{Introduction}
+La détection du \emph{DNS tunneling} n'est pas un problème nouveau : elle a donné lieu à une abondante littérature, bien antérieure à la généralisation du chiffrement. Ce chapitre retrace les grandes familles d'approches, explique en quoi le DoH rend la plupart d'entre elles inopérantes, présente les jeux de données et les travaux de référence sur lesquels s'appuie ce projet, et situe enfin notre contribution — dont l'originalité tient moins à un nouveau modèle qu'à une \textbf{remise en cause méthodologique} des résultats publiés.
+
+\section{Détecter un tunnel DNS en clair}
+Tant que le trafic DNS circule en clair, trois familles de méthodes coexistent.
+
+\subsection{Signatures et listes de réputation}
+La première ligne de défense consiste à comparer les domaines interrogés à des \textbf{listes de réputation} (domaines connus comme malveillants) ou à repérer des \textbf{signatures} propres à certains outils. Simple et peu coûteuse, cette approche ne détecte que le \emph{déjà connu} : un domaine neuf ou un outil inédit la contourne trivialement.
+
+\subsection{Analyse du contenu des noms}
+Une deuxième famille examine la \textbf{structure des noms de domaine} eux-mêmes. Un tunnel encode des données dans les sous-domaines ; ces noms présentent alors une \textbf{entropie} et une \textbf{distribution de caractères} anormales, des longueurs inhabituelles et une faible proportion de mots prononçables. Born et Gustafson (2010) ont ainsi proposé une détection par \emph{analyse de la fréquence des caractères}. Ces méthodes sont efficaces sur le trafic en clair, mais reposent entièrement sur la \textbf{lecture du payload DNS}.
+
+\subsection{Analyse comportementale du flux}
+La troisième famille ignore le contenu et observe le \textbf{comportement} : nombre de requêtes par domaine, volume échangé, régularité temporelle, ratio requêtes/réponses. Nadler, Aminov et Shabtai (2019) montrent par exemple qu'une exfiltration à bas débit se trahit par un motif statistique persistant, détectable sans lire les noms. C'est cette philosophie — \emph{raisonner sur la forme plutôt que sur le fond} — que le chiffrement va rendre incontournable.
+
+\section{Le tournant du chiffrement : DNS over HTTPS}
+Avec le \textbf{DoH} (RFC~8484) et son cousin le DoT, les requêtes DNS disparaissent à l'intérieur d'un flux TLS sur le port~443. Les deux premières familles de méthodes deviennent \textbf{inapplicables} : ni les listes de domaines, ni l'analyse d'entropie des noms ne peuvent s'exercer sur un contenu qu'on ne voit plus. Seule subsiste l'\textbf{analyse comportementale}, désormais obligée de se contenter des métadonnées du flux chiffré : durées, tailles de paquets, débits, rythmes d'arrivée. Pour extraire ces grandeurs de façon reproductible, la communauté s'est dotée d'outils dédiés, au premier rang desquels \textbf{DoHlyzer} et son module de calcul de caractéristiques \textbf{DoHMeter}, qui résument chaque flux DoH en une trentaine de statistiques — celles-là mêmes qu'exploite ce projet.
+
+\section{Les jeux de données de référence}
+Deux jeux publics structurent le domaine et sont utilisés dans ce travail.
+
+\subsection{CIRA-CIC-DoHBrw-2020}
+Publié par MontazeriShatoori et al.~(2020) avec le \emph{Canadian Institute for Cybersecurity}, ce jeu accompagne un article de \textbf{classification par séries temporelles} du trafic chiffré. Il distingue deux tâches — DoH contre non-DoH (niveau~1), puis DoH bénin contre DoH malveillant (niveau~2) — et fournit à la fois les captures brutes et les CSV de caractéristiques DoHMeter. Il est devenu la référence de fait pour l'évaluation des détecteurs de DoH malveillant.
+
+\subsection{DoH-Tunnel-Traffic-HKD}
+Produit par Mitsuhashi et al.~(2022) à l'Université d'Hokkaido, ce jeu vise la \textbf{reconnaissance de l'outil} de tunneling à partir d'un trafic DoH \emph{persistant}. Il contient trois outils absents de CIRA (dnstt, tcp-over-dns, tuns) et constitue, de ce fait, un excellent \textbf{test de généralisation} vers des outils et un environnement jamais vus — rôle que nous lui faisons jouer au chapitre~\ref{chap:resultats}.
+
+\section{Les approches d'apprentissage rapportées}
+Sur ces jeux, la littérature mobilise aussi bien des modèles de \textbf{séries temporelles} (réseaux récurrents de type LSTM, travaillant sur la séquence des paquets) que des \textbf{modèles tabulaires} appliqués aux caractéristiques agrégées (forêts aléatoires, \emph{gradient boosting}, SVM). Les performances publiées sont presque toujours \textbf{très élevées}, fréquemment supérieures à 99~\% d'exactitude ou d'AUC. C'est précisément cette quasi-perfection qui motive notre vigilance.
+
+\section{Le problème de la fuite de données}
+En apprentissage automatique appliqué à la sécurité, un score proche de la perfection est souvent le symptôme d'une \textbf{fuite de données} (\emph{data leakage}) : le modèle exploite, sans qu'on s'en aperçoive, une information corrélée à l'étiquette mais étrangère au phénomène étudié. Dans un jeu construit en laboratoire, les causes classiques sont nombreuses :
+\begin{itemize}[leftmargin=1.5em]
+\item des \textbf{classes capturées à des périodes différentes}, si bien que l'horodatage suffit à prédire l'étiquette ;
+\item des \textbf{adresses ou des ports} propres à chaque classe ;
+\item des \textbf{paramètres de capture} (interface, en-têtes de liaison) qui diffèrent d'une classe à l'autre ;
+\item des \textbf{découpages train/test} qui laissent un même navigateur, un même outil ou une même machine d'un seul côté.
+\end{itemize}
+Peu de travaux sur CIRA-CIC-DoHBrw-2020 \textbf{auditent} explicitement ces risques ; les scores quasi parfaits sont généralement présentés comme un succès, non comme un signal d'alarme. C'est le point de départ de notre étude.
+
+\section{Positionnement de ce travail}
+Notre contribution se distingue des travaux existants moins par le modèle que par la \textbf{démarche critique} (tableau~\ref{tab:positionnement}) : identification et \emph{preuve} de quatre artefacts de fuite, protocole d'évaluation strict avec intervalles de confiance, analyse d'utilisabilité réelle (généralisation aux outils inconnus, taux de base) et, enfin, validation sur du trafic que nous générons et capturons nous-mêmes en machines virtuelles.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Approche} & \textbf{Donnée analysée} & \textbf{Limite face au DoH} \\
+\midrule
+Listes de réputation / signatures & Domaine interrogé & Contenu invisible ; ne voit que le connu \\
+Analyse des noms (entropie) & Payload DNS en clair & Inapplicable : payload chiffré \\
+Analyse comportementale (clair) & Métadonnées du flux & Applicable, mais pensée pour le clair \\
+\textbf{Statistiques de flux chiffré (ce travail)} & Durées, tailles, débits, rythmes & Applicable au DoH ; exige d'éviter les artefacts de collecte \\
+\bottomrule
+\end{tabularx}
+\caption{Positionnement des familles d'approches face au chiffrement DoH.}
+\label{tab:positionnement}
+\end{table}
+
+\section{Conclusion}
+L'état de l'art montre une bascule nette : le chiffrement DoH disqualifie les méthodes fondées sur le contenu et impose l'analyse statistique du flux. Sur ce terrain, les performances publiées sont impressionnantes mais rarement auditées. Ce constat fonde l'ambition de ce projet — non pas battre un record, mais mesurer \emph{honnêtement} ce qu'un tel détecteur sait réellement faire. Les chapitres suivants présentent d'abord l'environnement technique, puis les données sur lesquelles repose cette évaluation.

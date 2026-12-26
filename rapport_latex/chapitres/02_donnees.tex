@@ -54,7 +54,30 @@ Chaque flux est décrit par environ \textbf{29 variables statistiques} calculée
 \item \textbf{Instants des paquets} : statistiques des temps d'arrivée depuis le début du flux ;
 \item \textbf{Temps de réponse} : statistiques des délais entre requête et réponse.
 \end{itemize}
-À ces variables s'ajoutent des \textbf{identifiants} (adresses IP, ports, horodatage) qui, comme on le verra, doivent être écartés car ils décrivent le montage du laboratoire et non le comportement du trafic. La figure~\ref{fig:00_distributions.png} donne un aperçu des distributions de quelques variables clés.
+À ces variables s'ajoutent des \textbf{identifiants} (adresses IP, ports, horodatage) qui, comme on le verra, doivent être écartés car ils décrivent le montage du laboratoire et non le comportement du trafic.
+
+Concrètement, DoHMeter calcule, pour chaque flux, un petit nombre de grandeurs de \textbf{volume et de débit}, puis applique un même jeu de \textbf{huit statistiques} à trois séries temporelles du flux (tableau~\ref{tab:dohmeter}). C'est la combinaison de ces statistiques et de ces séries qui produit la trentaine de colonnes du jeu.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Catégorie} & \textbf{Grandeurs calculées} \\
+\midrule
+Volume et débit & Durée, octets envoyés/reçus, débits en octets/s et en paquets/s \\
+Statistiques des \emph{tailles} de paquets & Les 8 statistiques ci-dessous appliquées à la taille des paquets \\
+Statistiques des \emph{instants} de paquets & Les 8 statistiques appliquées aux temps d'arrivée \\
+Statistiques des \emph{temps de réponse} & Les 8 statistiques appliquées aux délais requête/réponse \\
+\midrule
+\textbf{Les 8 statistiques} & Variance, écart-type, moyenne, médiane, mode, asymétrie (vs médiane), asymétrie (vs mode), coefficient de variation \\
+\bottomrule
+\end{tabularx}
+\caption{Structure des caractéristiques produites par DoHMeter pour chaque flux.}
+\label{tab:dohmeter}
+\end{table}
+
+La figure~\ref{fig:00_distributions.png} donne un aperçu des distributions de quelques variables clés.
 
 \figem[0.95]{00_distributions.png}{Distributions de variables représentatives (volumes, débits, tailles) selon la classe.}
 

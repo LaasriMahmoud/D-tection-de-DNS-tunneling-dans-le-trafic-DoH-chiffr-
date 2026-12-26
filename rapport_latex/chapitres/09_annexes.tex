@@ -1,5 +1,42 @@
 \chapter{Annexes}
+\label{chap:annexes}
 \justifying
+
+\section{Dictionnaire des 17 variables canoniques}
+Le tableau~\ref{tab:dico} définit les 17 variables retenues après correction des fuites (chapitre~\ref{chap:prep}). Elles se répartissent en trois familles — volume/débit, tailles de paquets, rythme des paquets — et sont toutes recalculables à l'identique depuis n'importe quelle capture. La colonne « log » indique les variables auxquelles la transformation \texttt{log1p} est appliquée avant l'entraînement.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\raggedright\arraybackslash}p{5.9cm} >{\raggedright\arraybackslash}X c@{}}
+\toprule
+\textbf{\normalfont Variable} & \textbf{Signification} & \textbf{log} \\
+\midrule
+Duration & Durée du flux (s) & $\bullet$ \\
+NbPaquets & Nombre de paquets du flux & $\bullet$ \\
+OctetsTotal & Octets totaux (niveau IP) & $\bullet$ \\
+PartEnvoyee & Part des octets envoyés par le client & \\
+DebitOctets & Débit en octets par seconde & $\bullet$ \\
+DebitPaquets & Débit en paquets par seconde & $\bullet$ \\
+PacketLengthMean & Taille moyenne des paquets & $\bullet$ \\
+PacketLengthVariance & Variance des tailles de paquets & $\bullet$ \\
+PacketLengthCoefficientofVariation & Coefficient de variation des tailles & \\
+PacketLengthMedian & Médiane des tailles de paquets & $\bullet$ \\
+PacketLengthMode & Taille de paquet la plus fréquente & $\bullet$ \\
+PacketLengthSkewFromMedian & Asymétrie des tailles (vs médiane) & \\
+PacketLengthSkewFromMode & Asymétrie des tailles (vs mode) & \\
+PacketTimeMedianRelative & Médiane des instants d'arrivée / durée & \\
+PacketTimeMeanRelative & Moyenne des instants d'arrivée / durée & \\
+PacketTimeCoefficientofVariation & Coefficient de variation des instants & \\
+PacketTimeSkewFromMedian & Asymétrie des instants d'arrivée & \\
+\bottomrule
+\end{tabularx}
+\caption{Les 17 variables canoniques (définitions dans \texttt{src/canonique.py}).}
+\label{tab:dico}
+\end{table}
+
+\paragraph{Trois sous-ensembles comparés.} Pour isoler l'effet d'éventuels artefacts résiduels, trois jeux de variables sont comparés dans les expériences : \texttt{canonique} (les 17 ci-dessus) ; \texttt{sans\_os}, qui retire les quatre variables de taille sensibles aux options TCP du système d'exploitation (\texttt{PacketLengthMedian}, \texttt{PacketLengthMode}, \texttt{PacketLengthSkewFromMedian}, \texttt{PacketLengthSkewFromMode}) ; et \texttt{sans\_os\_ni\_coupure}, qui retire en outre les trois variables dépendant de la durée et de la coupure des flux à 120~s (\texttt{Duration}, \texttt{NbPaquets}, \texttt{OctetsTotal}).
 
 \section{Environnement logiciel et reproductibilité}
 Le projet est entièrement reproductible. L'environnement Python repose sur les versions figées dans \texttt{requirements.txt} (pandas~3.1.1, scikit-learn~1.9.1, numpy~2.5.5, imbalanced-learn~0.14.2, pyarrow~26.0.1, matplotlib~3.11.2). Les jeux corrigés et les résultats se régénèrent par :
@@ -35,6 +72,28 @@ python src/vm_evaluer.py <dossier_captures>
 \item \texttt{tests/} : tests automatiques (extracteur, corrections, découpages).
 \item \texttt{figures/} : graphiques des notebooks utilisés dans ce rapport.
 \end{itemize}
+
+\section{Extrait de code : correction des artefacts}
+La fonction suivante (\texttt{src/canonique.py}) illustre le cœur méthodologique du projet : le passage des tailles au niveau IP (artefact~1) et le rétablissement du sens client/serveur lorsque le port source vaut 443 (artefact~2).
+
+\begin{lstlisting}[language=Python]
+def corriger_csv(df, entete):
+    """CSV DoHMeter -> tailles IP et sens client / serveur."""
+    df = df.copy()
+    total = df["FlowBytesSent"] + df["FlowBytesReceived"]
+    n = (total / df["PacketLengthMean"]).round()
+    for c in ("PacketLengthMean", "PacketLengthMedian", "PacketLengthMode"):
+        df[c] = df[c] - entete              # retrait de l'en-tete de liaison
+    # Retablissement du sens quand le client a ete pris pour le serveur
+    inverse = (df["SourcePort"] == 443) & (df["DestinationPort"] != 443)
+    envoye = (df["FlowBytesSent"] - entete * n / 2).clip(lower=0)
+    recu   = (df["FlowBytesReceived"] - entete * n / 2).clip(lower=0)
+    df["FlowBytesSent"]     = envoye.where(~inverse, recu)
+    df["FlowBytesReceived"] = recu.where(~inverse, envoye)
+    df["NbPaquets"]  = n
+    df["OctetsTotal"] = total - entete * n  # octets au niveau IP (exact)
+    return df
+\end{lstlisting}
 
 \section{Correspondance avec le référentiel MITRE ATT\&CK}
 Le tableau~\ref{tab:attack} (chapitre~\ref{chap:contexte}) résume les techniques couvertes : T1071.004 (DNS comme protocole applicatif), T1572 (tunneling de protocole), T1048 (exfiltration par protocole alternatif) et T1001 (obscurcissement des données via le chiffrement DoH).

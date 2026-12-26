@@ -102,5 +102,16 @@ Sur un environnement bénin \textbf{inconnu} (un navigateur retiré de l'entraî
 \section{Stabilité et niveau 1}
 Sur cinq tirages d'entraînement, le gradient boosting canonique est stable (MCC $0,864 \pm 0,013$) ; en revanche, la détection de \emph{tuns} varie fortement d'un tirage à l'autre, chiffre à ne pas citer seul. Au \textbf{niveau~1} (DoH contre HTTPS), après correction du découpage, le modèle atteint un MCC de \textbf{0,97} et une AUC de \textbf{0,998} : le HTTPS ordinaire est rarement pris pour du DoH, le DoH bénin de Chrome étant un peu plus souvent manqué.
 
+\section{Discussion : nos résultats face à la littérature}
+Nos chiffres sont, en apparence, \emph{inférieurs} à ceux de la littérature (chapitre~\ref{chap:etatart}), où les détecteurs sur CIRA-CIC-DoHBrw-2020 dépassent couramment 99~\%. Cet écart n'est pas un recul mais une \textbf{correction}. Les scores quasi parfaits publiés incluent, pour l'essentiel, le pouvoir discriminant des \textbf{artefacts de collecte} que nous avons neutralisés : séparation temporelle des classes, en-têtes de capture différents, découpages biaisés. Une fois ces fuites supprimées, le MCC de 0,89 mesure la part du signal qui tient réellement au \emph{comportement} des tunnels.
+
+Trois enseignements se dégagent, rarement mis en avant dans les travaux antérieurs :
+\begin{itemize}[leftmargin=1.5em]
+\item un score élevé sur un jeu de laboratoire ne préjuge pas de la \textbf{généralisation} : nos tests sur outils inconnus le montrent crûment (de 22~\% à 100~\%) ;
+\item l'excellente \textbf{AUC} (0,998) coexiste avec une \textbf{inutilisabilité pratique} à grande échelle, du seul fait du taux de base — une métrique de séparation ne dit rien du volume de fausses alertes en production ;
+\item la \textbf{détection d'anomalie}, souvent présentée comme la réponse naturelle à l'inconnu, échoue ici, ce qui va à l'encontre d'une intuition répandue.
+\end{itemize}
+Autrement dit, la valeur de ce travail tient à ce qu'il \textbf{mesure ce que les autres supposent}. Reste à confronter ce diagnostic à du trafic réel, hors de tout jeu public.
+
 \section{Conclusion}
 Après correction des fuites, la détection \textbf{fonctionne sur le connu} (MCC 0,89), mais \textbf{généralise mal à l'inconnu} et n'est \textbf{pas déployable seule} à grande échelle. La calibration par environnement ouvre une piste, qu'il reste à éprouver sur du trafic réel : c'est l'objet du banc d'essai en machines virtuelles.

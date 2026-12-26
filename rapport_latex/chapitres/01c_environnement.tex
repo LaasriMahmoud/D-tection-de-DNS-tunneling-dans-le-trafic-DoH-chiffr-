@@ -1,0 +1,82 @@
+\chapter{Environnement de travail et outils}
+\label{chap:env}
+\justifying
+
+\section{Introduction}
+Ce chapitre décrit l'environnement technique du projet : la plate-forme matérielle et de virtualisation, la chaîne logicielle d'analyse de données en Python, les outils réseau de capture et d'extraction, et enfin les logiciels de \emph{tunneling} étudiés. L'ensemble a été choisi et figé dans un souci de \textbf{reproductibilité} : toute personne disposant des mêmes versions peut rejouer la préparation, l'entraînement et l'évaluation.
+
+\section{Plate-forme et virtualisation}
+Le travail d'analyse (préparation, entraînement, figures) s'exécute sur un poste de travail sous \textbf{Windows~11}. La phase d'expérimentation en conditions réelles repose sur deux \textbf{machines virtuelles} administrées par un hyperviseur de bureau, connectées par un réseau \textbf{host-only} isolé (\texttt{192.168.56.0/24}) sans accès entrant depuis l'extérieur. Ce cloisonnement est une exigence de sécurité : le trafic de tunnel reste confiné au laboratoire. Une VM joue le rôle du \textbf{client} (génération du trafic), l'autre celui du \textbf{serveur} (façade DoH et serveurs de tunnel) ; l'architecture détaillée est présentée au chapitre~\ref{chap:vm}.
+
+\section{Chaîne logicielle d'analyse (Python)}
+Le cœur du projet est écrit en \textbf{Python~3}. Les dépendances, figées dans \texttt{requirements.txt}, sont résumées au tableau~\ref{tab:pystack}. Le choix s'est porté sur l'écosystème scientifique standard, gage de pérennité et de lisibilité du code.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Bibliothèque} & \textbf{Version} & \textbf{Rôle dans le projet} \\
+\midrule
+numpy & 2.5.5 & Calcul numérique vectoriel \\
+pandas & 3.1.1 & Manipulation des tableaux de flux \\
+scikit-learn & 1.9.1 & Modèles, métriques, protocole \\
+imbalanced-learn & 0.14.2 & Rééquilibrage des classes \\
+pyarrow & 26.0.1 & Lecture/écriture des jeux (Parquet) \\
+joblib & 1.6.0 & Sérialisation du modèle entraîné \\
+matplotlib / seaborn & 3.11.2 / 0.13.2 & Figures et visualisations \\
+Jupyter (nbconvert, ipykernel\ldots) & — & Notebooks de description et d'analyse \\
+\bottomrule
+\end{tabularx}
+\caption{Principales bibliothèques Python et leur rôle.}
+\label{tab:pystack}
+\end{table}
+
+\section{Outils réseau : capture, façade et extraction}
+La partie réseau combine plusieurs briques, chacune avec un rôle précis (tableau~\ref{tab:reseau}). La capture s'effectue avec \textbf{tcpdump} ; l'extraction des caractéristiques reprend les définitions de \textbf{DoHlyzer/DoHMeter}, réimplémentées dans notre propre extracteur pour garantir une mesure identique entre les données publiques et nos captures.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Outil} & \textbf{Rôle} \\
+\midrule
+tcpdump & Capture du trafic chiffré (port~443) côté client \\
+DoHlyzer / DoHMeter & Référence de calcul des statistiques de flux DoH \\
+dnsdist & Façade DoH (terminaison TLS sur le port~443) côté serveur \\
+dnsmasq & Résolveur local et délégation par sous-domaine vers les serveurs de tunnel \\
+Proxy DoH (\texttt{doh\_proxy.py}) & Chiffre en DoH les requêtes du client (développé pour le projet) \\
+\bottomrule
+\end{tabularx}
+\caption{Briques réseau du banc d'essai et leur rôle.}
+\label{tab:reseau}
+\end{table}
+
+\section{Les outils de tunneling étudiés}
+Six outils de \emph{DNS tunneling} interviennent dans ce travail, répartis entre les deux jeux de données et le banc d'essai (tableau~\ref{tab:outils}). Ils diffèrent par ce qu'ils transportent et par leur encodage, ce qui explique en partie l'inégale détection observée au chapitre~\ref{chap:resultats}.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+\textbf{Outil} & \textbf{Technique} & \textbf{Présence} \\
+\midrule
+iodine & Tunnel IP complet à travers le DNS & CIRA, banc VM \\
+dns2tcp & Encapsulation d'une connexion TCP (ex. SSH) & CIRA, banc VM \\
+dnscat2 & Canal de commande et contrôle chiffré & CIRA, banc VM \\
+dnstt & Tunnel chiffré moderne (DoH/DoT en amont) & HKD, banc VM \\
+tcp-over-dns & Encapsulation TCP sur DNS & HKD \\
+tuns & Tunnel IP sur DNS & HKD \\
+\bottomrule
+\end{tabularx}
+\caption{Les outils de tunneling, leur technique et leur présence dans l'étude.}
+\label{tab:outils}
+\end{table}
+
+\section{Gestion du projet et reproductibilité}
+Le code est organisé en modules indépendants (\texttt{src/}), accompagné de \textbf{notebooks} de description et d'analyse, d'une suite de \textbf{tests automatiques} (\texttt{tests/}) validant l'extracteur et les corrections, et d'un fichier de \textbf{dépendances figées}. Les jeux corrigés et l'intégralité des résultats et figures se régénèrent par quelques commandes, détaillées en annexe~\ref{chap:annexes}. Le projet est versionné avec \textbf{Git} et partagé avec l'équipe via un dépôt distant.
+
+\section{Conclusion}
+L'environnement ainsi posé — écosystème Python scientifique, outils réseau standard et laboratoire virtuel isolé — fournit une base reproductible et sûre. Les chapitres suivants l'exploitent, en commençant par la présentation détaillée des jeux de données.
