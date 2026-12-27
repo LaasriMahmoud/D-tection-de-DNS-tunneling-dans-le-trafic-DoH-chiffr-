@@ -49,6 +49,13 @@ python src/figures_captures.py           # captures du banc d'essai (images)
 python -m unittest discover tests        # 7 tests automatiques
 \end{lstlisting}
 
+\section{Tableau de bord temps réel}
+Un tableau de bord web (\texttt{src/dashboard.py}, Streamlit) applique le modèle \textbf{en direct} sur le trafic du banc d'essai : il récupère en continu les captures closes de la VM cliente, en extrait les flux, les classe et affiche les statistiques (flux analysés, part signalée « tunnel », distribution des probabilités, tableau des flux). Il illustre un usage « comme en production », sous la réserve de latence déjà mentionnée (un flux n'est jugé qu'une fois terminé). Lancement et procédure de démonstration dans \texttt{DEMO.md} :
+\begin{lstlisting}
+.venv/Scripts/streamlit run src/dashboard.py
+# puis, depuis la barre laterale : Demarrer la capture, puis Generer du trafic
+\end{lstlisting}
+
 \section{Commandes principales du banc d'essai}
 Mise en place et capture dans les machines virtuelles (depuis \texttt{vm/lab/}) :
 \begin{lstlisting}

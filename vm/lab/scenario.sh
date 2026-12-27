@@ -15,7 +15,9 @@ SITES=(example.com wikipedia.org debian.org kernel.org mozilla.org cloudflare.co
        python.org github.com ubuntu.com bbc.com gnu.org archlinux.org)
 
 capture_demarrer() {
-  sudo pkill -f "tcpdump.*-w " 2>/dev/null || true; sleep 1   # aucune capture résiduelle
+  # Ne tue que la capture de ce scénario (vers $SORTIE), pas une capture continue
+  # éventuelle lancée par le dashboard temps réel (capture_live.sh).
+  sudo pkill -f "tcpdump.*$SORTIE" 2>/dev/null || true; sleep 1   # aucune capture résiduelle vers ce fichier
   rm -f "$SORTIE"
   sudo tcpdump -i "$IFACE_LAB" -s 128 -w "$SORTIE" "tcp port 443 and host $SERVEUR_IP" 2>/dev/null &
   sleep 2
