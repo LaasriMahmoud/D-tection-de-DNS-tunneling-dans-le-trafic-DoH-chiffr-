@@ -19,6 +19,8 @@ echo "Capture DoH sur $IFACE, fenêtres de ${FENETRE}s -> $DEST"
 echo "(Ctrl-C pour arrêter)"
 
 # -n : pas de résolution ; -G + motif strftime : rotation temporelle ;
+# -Z root : ne PAS abandonner les privilèges, sinon la rotation ne peut plus
+#   créer de fichier dans le dossier de l'utilisateur et tcpdump s'arrête ;
 # filtre : uniquement le trafic chiffré sur le port 443.
-exec sudo tcpdump -i "$IFACE" -n -G "$FENETRE" \
+exec sudo tcpdump -i "$IFACE" -n -Z root -G "$FENETRE" \
      -w "$DEST/live-%Y%m%d-%H%M%S.pcap" 'tcp port 443'
