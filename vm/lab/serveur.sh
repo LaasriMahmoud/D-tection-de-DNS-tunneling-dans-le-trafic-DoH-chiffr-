@@ -26,6 +26,15 @@ setup() {
 
   # dnsmasq : DNS local sur 127.0.0.1:5300, délègue chaque sous-domaine à son démon,
   # et envoie le reste (navigation réelle) au DNS du NAT.
+  # Si la VM n'a pas de route par défaut (pas d'Internet, ex. carte NAT débranchée
+  # ou salle d'examen hors ligne), on répond hors-ligne pour que la navigation
+  # bénigne produise quand même du trafic DoH réaliste.
+  if ip route | grep -q '^default'; then
+    AMONT="server=$NAT_DNS"
+  else
+    AMONT="address=/#/93.184.216.34"
+    echo "  (pas de route par défaut : résolution hors-ligne activée)"
+  fi
   sudo tee /etc/dnsmasq.d/doh-lab.conf >/dev/null <<EOF
 port=$DNSMASQ_PORT
 listen-address=127.0.0.1
@@ -33,7 +42,7 @@ bind-interfaces
 no-resolv
 no-hosts
 cache-size=1000
-server=$NAT_DNS
+$AMONT
 server=/$IODINE_DOM/127.0.0.1#$IODINE_PORT
 server=/$DNS2TCP_DOM/127.0.0.1#$DNS2TCP_PORT
 server=/$DNSCAT_DOM/127.0.0.1#$DNSCAT_PORT
