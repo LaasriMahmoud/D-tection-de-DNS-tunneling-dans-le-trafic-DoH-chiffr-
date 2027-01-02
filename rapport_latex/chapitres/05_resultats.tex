@@ -15,31 +15,33 @@ Tous les modèles du chapitre~\ref{chap:modele} sont entraînés et évalués da
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.18}
 \resizebox{\linewidth}{!}{%
-\begin{tabular}{@{}l l c c c c r c@{}}
+\begin{tabular}{@{}l l c c c c c r c@{}}
 \toprule
-\textbf{Modèle} & \textbf{Famille} & \textbf{MCC [IC 95~\%]} & \textbf{AUC} & \textbf{Rappel} & \textbf{FA} & \textbf{Temps} & \textbf{HKD} \\
+\textbf{Modèle} & \textbf{Famille} & \textbf{MCC [IC 95~\%]} & \textbf{AUC} & \textbf{F1} & \textbf{Rappel} & \textbf{FA} & \textbf{Temps} & \textbf{HKD} \\
 \midrule
-CatBoost & Boosting & \textbf{0,849} [0,840 ; 0,857] & 0,998 & 97,5~\% & 1,0~\% & 8,2~s & \textbf{70,7~\%} \\
-Gradient boosting & Boosting & 0,838 [0,829 ; 0,846] & 0,998 & 97,2~\% & 0,8~\% & 2,8~s & 45,5~\% \\
-LightGBM & Boosting & 0,837 [0,828 ; 0,846] & 0,998 & 97,3~\% & 1,7~\% & 1,5~s & 67,1~\% \\
-XGBoost & Boosting & 0,831 [0,821 ; 0,840] & 0,997 & 97,1~\% & 1,1~\% & 1,5~s & 67,1~\% \\
-Random Forest & Ensemble & 0,786 [0,776 ; 0,795] & 0,997 & 95,9~\% & 0,7~\% & 5,4~s & 56,3~\% \\
-AdaBoost & Boosting & 0,780 [0,770 ; 0,789] & 0,995 & 95,7~\% & 0,8~\% & 25,4~s & 54,8~\% \\
-Extra Trees & Ensemble & 0,777 [0,768 ; 0,787] & 0,996 & 95,8~\% & 1,6~\% & 2,1~s & 61,4~\% \\
-CNN 1D & Deep learning & 0,739 [0,731 ; 0,748] & 0,995 & 94,7~\% & 1,3~\% & 148~s & 64,9~\% \\
-Arbre de décision & ML classique & 0,647 [0,636 ; 0,657] & 0,961 & 92,4~\% & 5,8~\% & 0,9~s & 43,3~\% \\
-MLP profond & Deep learning & 0,576 [0,566 ; 0,585] & 0,987 & 87,9~\% & 1,5~\% & 51~s & 65,2~\% \\
-SVM (RBF) & ML classique & 0,521 [0,512 ; 0,529] & 0,980 & 85,0~\% & 2,6~\% & 25,5~s & 56,0~\% \\
-$k$-NN & ML classique & 0,514 [0,506 ; 0,522] & 0,978 & 84,3~\% & 2,0~\% & 0,2~s & 64,9~\% \\
-FT-Transformer & Deep learning & 0,468 [0,459 ; 0,476] & 0,988 & 80,4~\% & 1,3~\% & 345~s & 54,5~\% \\
-Régression logistique & ML classique & 0,227 [0,222 ; 0,231] & 0,970 & 44,3~\% & 0,9~\% & 0,6~s & 0,1~\% \\
-Naïf bayésien & ML classique & 0,078 [0,075 ; 0,081] & 0,861 & 8,7~\% & 0,4~\% & 0,3~s & 8,7~\% \\
+CatBoost & Boosting & \textbf{0,849} [0,840 ; 0,857] & 0,998 & \textbf{0,987} & 97,5~\% & 1,0~\% & 8,2~s & \textbf{70,7~\%} \\
+Gradient boosting & Boosting & 0,838 [0,829 ; 0,846] & 0,998 & 0,985 & 97,2~\% & 0,8~\% & 2,8~s & 45,5~\% \\
+LightGBM & Boosting & 0,837 [0,828 ; 0,846] & 0,998 & 0,986 & 97,3~\% & 1,7~\% & 1,5~s & 67,1~\% \\
+XGBoost & Boosting & 0,831 [0,821 ; 0,840] & 0,997 & 0,985 & 97,1~\% & 1,1~\% & 1,5~s & 67,1~\% \\
+Random Forest & Ensemble & 0,786 [0,776 ; 0,795] & 0,997 & 0,979 & 95,9~\% & 0,7~\% & 5,4~s & 56,3~\% \\
+AdaBoost & Boosting & 0,780 [0,770 ; 0,789] & 0,995 & 0,978 & 95,7~\% & 0,8~\% & 25,4~s & 54,8~\% \\
+Extra Trees & Ensemble & 0,777 [0,768 ; 0,787] & 0,996 & 0,978 & 95,8~\% & 1,6~\% & 2,1~s & 61,4~\% \\
+CNN 1D & Deep learning & 0,739 [0,731 ; 0,748] & 0,995 & 0,972 & 94,7~\% & 1,3~\% & 148~s & 64,9~\% \\
+Arbre de décision & ML classique & 0,647 [0,636 ; 0,657] & 0,961 & 0,958 & 92,4~\% & 5,8~\% & 0,9~s & 43,3~\% \\
+MLP profond & Deep learning & 0,576 [0,566 ; 0,585] & 0,987 & 0,935 & 87,9~\% & 1,5~\% & 51~s & 65,2~\% \\
+SVM (RBF) & ML classique & 0,521 [0,512 ; 0,529] & 0,980 & 0,918 & 85,0~\% & 2,6~\% & 25,5~s & 56,0~\% \\
+$k$-NN & ML classique & 0,514 [0,506 ; 0,522] & 0,978 & 0,914 & 84,3~\% & 2,0~\% & 0,2~s & 64,9~\% \\
+FT-Transformer & Deep learning & 0,468 [0,459 ; 0,476] & 0,988 & 0,891 & 80,4~\% & 1,3~\% & 345~s & 54,5~\% \\
+Régression logistique & ML classique & 0,227 [0,222 ; 0,231] & 0,970 & 0,614 & 44,3~\% & 0,9~\% & 0,6~s & 0,1~\% \\
+Naïf bayésien & ML classique & 0,078 [0,075 ; 0,081] & 0,861 & 0,161 & 8,7~\% & 0,4~\% & 0,3~s & 8,7~\% \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Comparaison des quinze modèles (variables canoniques, seuil à 1~\% de fausses alertes sur la validation). MCC et intervalle de confiance bootstrap 95~\% sur le test ; FA = fausses alertes ; Temps = durée d'entraînement ; HKD = détection moyenne des trois outils externes jamais vus. Les modèles profonds sont implémentés en PyTorch.}
+\caption{Comparaison des quinze modèles (variables canoniques, seuil à 1~\% de fausses alertes sur la validation). MCC et intervalle de confiance bootstrap 95~\% sur le test ; F1 = moyenne harmonique précision/rappel ; FA = fausses alertes ; Temps = durée d'entraînement ; HKD = détection moyenne des trois outils externes jamais vus. Les modèles profonds sont implémentés en PyTorch.}
 \label{tab:comparaison}
 \end{table}
+
+\textbf{Lecture du F1.} Le F1 (moyenne harmonique de la précision et du rappel) est ajouté pour référence, mais il faut l'interpréter avec prudence sur ce test : les tunnels y sont majoritaires (37\,457 flux contre 2\,870 bénins), si bien que la précision dépasse 0,99 pour presque tous les modèles et que le F1 reste élevé et \emph{peu discriminant} (de 0,89 à 0,99 pour les treize premiers). C'est précisément l'écueil que le \textbf{MCC} évite : en tenant compte des quatre cases de la matrice de confusion, il sépare nettement les modèles (0,47 à 0,85) là où le F1 les tasse. Le F1 confirme néanmoins le classement — CatBoost en tête — et reste utile pour communiquer un chiffre unique familier.
 
 \figem[0.92]{comp_mcc.png}{Classement des quinze modèles par MCC sur le test, avec intervalles de confiance à 95~\%. La famille \emph{boosting} (en bleu) occupe les premières places ; l'apprentissage profond (en vert) et les modèles classiques (en orange) restent en retrait.}
 

@@ -15,7 +15,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score, matthews_corrcoef, roc_auc_score
+from sklearn.metrics import (average_precision_score, f1_score, matthews_corrcoef,
+                             precision_score, roc_auc_score)
 
 import canonique as can
 import modeles as mod
@@ -59,6 +60,8 @@ def evaluer_un(l2, hkd, nom, jeu):
         "AUC test": roc_auc_score(te["label"], pt),
         "PR-AUC": average_precision_score(te["label"], pt),
         "Rappel test": (pt[te["label"] == 1] >= s).mean(),
+        "Précision test": precision_score(te["label"], pred, zero_division=0),
+        "F1 test": f1_score(te["label"], pred, zero_division=0),
         "Fausses alertes test": (pt[te["label"] == 0] >= s).mean(),
         "Seuil": s, "Temps (s)": round(duree, 2),
         "HKD global": (ph >= s).mean(),

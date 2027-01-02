@@ -113,7 +113,8 @@ Le déséquilibre des classes interdit de se fier à l'exactitude seule. Nous pr
 \begin{itemize}[leftmargin=1.5em]
 \item le \textbf{MCC} (coefficient de corrélation de Matthews), fiable même quand une classe est rare, retenu comme métrique principale ;
 \item l'\textbf{AUC} et la \textbf{PR-AUC}, qui mesurent la séparation globale ;
-\item le \textbf{rappel} (part des tunnels détectés) et le \textbf{taux de fausses alertes} (part du bénin signalé à tort), au point de fonctionnement choisi.
+\item le \textbf{rappel} (part des tunnels détectés) et le \textbf{taux de fausses alertes} (part du bénin signalé à tort), au point de fonctionnement choisi ;
+\item le \textbf{F1-score} (moyenne harmonique de la précision et du rappel), donné à titre de repère familier — mais moins fiable que le MCC quand une classe domine, comme nous le verrons.
 \end{itemize}
 
 \textbf{Pourquoi le MCC ?} Le coefficient de Matthews résume les quatre cases de la matrice de confusion (vrais/faux positifs et négatifs) en un seul nombre compris entre $-1$ et $+1$ : $+1$ pour une prédiction parfaite, $0$ pour un tirage au hasard, $-1$ pour une prédiction systématiquement inversée. Contrairement à l'exactitude, il ne peut pas être « gonflé » en prédisant toujours la classe majoritaire — propriété essentielle lorsque le DoH bénin ne représente qu'une faible part des flux.
