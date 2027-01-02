@@ -5,33 +5,65 @@
 \section{Introduction}
 Sur des données assainies, ce chapitre présente les modèles comparés, la référence de détection d'anomalie, puis — point essentiel — le \textbf{protocole d'évaluation} qui garantit des résultats non biaisés, et les métriques choisies.
 
-\section{Les modèles supervisés}
-Quatre familles de modèles sont comparées, de la plus simple à la plus expressive (tableau~\ref{tab:modeles}). La régression logistique sert de plancher de référence ; le \textbf{gradient boosting} s'avère le meilleur compromis.
+\section{Le panel de modèles comparés}
+Plutôt que de nous limiter à un ou deux algorithmes, nous comparons un \textbf{large panel de quinze modèles}, répartis en trois familles (tableau~\ref{tab:modeles}). Cette ampleur est volontaire et répond à une exigence méthodologique : sur des variables tabulaires, aucun algorithme n'est universellement supérieur, et seul un éventail suffisamment varié permet de distinguer ce qui relève du \emph{signal présent dans les données} de ce qui relève de la \emph{famille d'algorithme}. Le panel va du plancher linéaire le plus simple (régression logistique) aux architectures profondes récentes (transformer tabulaire), en passant par les forêts et les bibliothèques de boosting de référence (XGBoost, LightGBM, CatBoost). Tous sont entraînés et évalués selon le \emph{même} protocole (sections suivantes), ce qui rend la comparaison équitable.
 
 \begin{table}[H]
 \centering
-\renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\linewidth}{l X l}
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}p{2.6cm} X@{}}
 \toprule
-\textbf{Modèle} & \textbf{Principe} & \textbf{Rôle} \\
+\textbf{Modèle} & \textbf{Famille} & \textbf{Principe} \\
 \midrule
-Régression logistique & Frontière linéaire entre les classes & Plancher de référence \\
-Random Forest & Vote d'un ensemble d'arbres de décision & Référence robuste (tabulaire) \\
-Gradient boosting & Arbres corrigeant successivement les erreurs & \textbf{Modèle retenu} \\
-MLP & Petit réseau de neurones (64, 32) & Comparaison « deep learning » \\
+Régression logistique & ML classique & Frontière linéaire (somme pondérée + seuil) \\
+Naïf bayésien & ML classique & Probabilités sous hypothèse d'indépendance des variables \\
+SVM (noyau RBF) & ML classique & Marge maximale dans un espace non linéaire \\
+$k$ plus proches voisins & ML classique & Vote des 15 flux les plus proches \\
+Arbre de décision & ML classique & Suite de questions seuil sur les variables \\
+\midrule
+Random Forest & Ensemble & Vote de 200 arbres sur sous-échantillons aléatoires (\emph{bagging}) \\
+Extra Trees & Ensemble & Forêt à coupures aléatoires, variance réduite \\
+AdaBoost & Boosting & Pondération croissante des exemples mal classés \\
+Gradient boosting (HistGBM) & Boosting & Arbres corrigeant successivement les erreurs \\
+XGBoost & Boosting & Boosting régularisé, référence des compétitions \\
+LightGBM & Boosting & Boosting par histogrammes, très rapide \\
+CatBoost & Boosting & Boosting à arbres symétriques, robuste au réglage \\
+\midrule
+MLP profond & Deep learning & Réseau 128-64-32, BatchNorm + Dropout \\
+CNN 1D & Deep learning & Convolutions sur le vecteur de variables \\
+FT-Transformer & Deep learning & Attention entre variables (transformer tabulaire) \\
 \bottomrule
 \end{tabularx}
-\caption{Les quatre modèles supervisés comparés.}
+\caption{Les quinze modèles comparés, regroupés en trois familles.}
 \label{tab:modeles}
 \end{table}
 
-Ces modèles reposent sur des principes volontairement différents, afin de mesurer ce qu'apporte la complexité :
+\subsection{Modèles classiques (ML)}
+Ces modèles, simples et rapides, servent de repères :
 \begin{itemize}[leftmargin=1.5em]
-\item La \textbf{régression logistique} trace une frontière \emph{linéaire} : elle combine les variables par une somme pondérée et fixe un seuil. Simple et interprétable, elle sert de plancher : si un modèle sophistiqué ne la dépasse pas, la complexité est inutile.
-\item Le \textbf{Random Forest} fait voter un grand nombre d'arbres de décision construits sur des sous-échantillons aléatoires. Chaque arbre pose une suite de questions (« le débit dépasse-t-il tel seuil ? ») ; la moyenne des votes réduit le surapprentissage et gère nativement les variables de nature hétérogène, ce qui en fait une référence solide sur données tabulaires.
-\item Le \textbf{gradient boosting} construit les arbres \emph{les uns après les autres}, chacun corrigeant les erreurs résiduelles du précédent. Cette correction progressive lui permet de capturer des frontières fines ; c'est le modèle qui s'est révélé le plus performant ici.
-\item Le \textbf{MLP} (perceptron multicouche) est un petit réseau de neurones (couches de 64 puis 32 unités). Il sert de point de comparaison « apprentissage profond », mais n'offre pas d'avantage décisif sur ce type de données tabulaires de taille modérée.
+\item La \textbf{régression logistique} trace une frontière \emph{linéaire} : elle combine les variables par une somme pondérée et fixe un seuil. Interprétable, elle sert de plancher : si un modèle sophistiqué ne la dépasse pas, sa complexité est inutile.
+\item Le \textbf{classifieur naïf bayésien} estime la probabilité de chaque classe en supposant les variables indépendantes. Cette hypothèse est fausse ici (débit et volume sont corrélés), ce qui en fait un repère de ce que coûte une hypothèse trop simple.
+\item La \textbf{SVM à noyau RBF} cherche la frontière de \emph{marge maximale} après projection implicite dans un espace de plus grande dimension : elle capture des séparations courbes, au prix d'un entraînement plus lourd.
+\item Les \textbf{$k$ plus proches voisins} classent un flux d'après la majorité de ses 15 voisins les plus proches. Sans apprentissage de paramètres, ils testent si les classes sont simplement « regroupées » dans l'espace des variables.
+\item L'\textbf{arbre de décision} pose une cascade de questions seuil (« le débit dépasse-t-il telle valeur ? »). Seul, il surapprend facilement ; il constitue la brique de base des ensembles ci-dessous.
 \end{itemize}
+
+\subsection{Ensembles et boosting}
+Combiner de nombreux arbres corrige la fragilité d'un arbre isolé, selon deux stratégies :
+\begin{itemize}[leftmargin=1.5em]
+\item Le \textbf{bagging} (\emph{Random Forest}, \emph{Extra Trees}) fait voter des arbres construits indépendamment sur des sous-échantillons aléatoires ; la moyenne réduit le surapprentissage et gère nativement des variables hétérogènes. Extra Trees pousse l'aléa jusqu'aux seuils de coupure, réduisant encore la variance.
+\item Le \textbf{boosting} construit les arbres \emph{les uns après les autres}, chacun corrigeant les erreurs résiduelles du précédent. \emph{AdaBoost} pondère davantage les exemples mal classés ; le \emph{gradient boosting} optimise directement une fonction de perte. Les bibliothèques modernes — \textbf{XGBoost} (régularisation soignée), \textbf{LightGBM} (croissance par histogrammes, très rapide) et \textbf{CatBoost} (arbres symétriques, peu sensible au réglage) — en sont les variantes les plus performantes sur données tabulaires, et dominent régulièrement les compétitions de science des données.
+\end{itemize}
+
+\subsection{Apprentissage profond (deep learning)}
+Nous confrontons trois architectures de réseaux de neurones, afin de vérifier si la profondeur apporte un gain sur nos variables de flux :
+\begin{itemize}[leftmargin=1.5em]
+\item Le \textbf{MLP profond} (perceptron multicouche 128-64-32, avec normalisation par lots et \emph{dropout}) est un réseau dense qui combine les variables de façon non linéaire à travers plusieurs couches.
+\item Le \textbf{CNN 1D} traite le vecteur des 17 variables comme un \emph{signal} et y applique des convolutions, supposant un intérêt aux motifs locaux entre variables voisines.
+\item Le \textbf{FT-Transformer} (\emph{Feature Tokenizer Transformer}) transforme chaque variable en un jeton et laisse un mécanisme d'\textbf{attention} apprendre quelles variables interagissent : c'est l'adaptation récente des transformeurs aux données tabulaires.
+\end{itemize}
+Ces modèles sont réputés excellents sur l'image, le texte ou les séquences ; la littérature montre cependant qu'ils ne surpassent pas systématiquement le boosting sur des données \emph{tabulaires} de taille modérée. Le chapitre~\ref{chap:resultats} tranche la question sur notre cas.
 
 \section{La référence de détection d'anomalie}
 Puisque l'objectif inclut la détection d'outils \emph{inconnus}, nous ajoutons une référence qui n'apprend que le \textbf{trafic bénin} et signale tout écart : une \textbf{forêt d'isolation} (\emph{Isolation Forest}) et un \textbf{autoencodeur linéaire} fondé sur l'erreur de reconstruction par ACP. En théorie mieux adaptée à l'inconnu, cette approche sera confrontée aux faits au chapitre~\ref{chap:resultats}.

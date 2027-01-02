@@ -33,3 +33,6 @@ rapport_latex/build.log
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Artefacts d'entraînement CatBoost
+catboost_info/

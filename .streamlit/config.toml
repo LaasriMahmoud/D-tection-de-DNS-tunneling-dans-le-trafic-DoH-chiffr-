@@ -1,0 +1,11 @@
+# Thème sombre inspiré de Kibana / Elastic (dashboard temps réel)
+[theme]
+base = "dark"
+primaryColor = "#1BA9F5"
+backgroundColor = "#141519"
+secondaryBackgroundColor = "#1D1E24"
+textColor = "#DFE5EF"
+font = "sans serif"
+
+[server]
+headless = true

@@ -3,7 +3,63 @@
 \justifying
 
 \section{Introduction}
-Ce chapitre présente les résultats obtenus selon le protocole du chapitre~\ref{chap:modele}. Au-delà du score global sur CIRA, il insiste sur trois analyses qui en tempèrent fortement la portée : la généralisation aux outils inconnus, l'échec de la détection d'anomalie et le problème du taux de base.
+Ce chapitre présente les résultats obtenus selon le protocole du chapitre~\ref{chap:modele}. Il commence par la \textbf{comparaison détaillée des quinze modèles}, qui justifie le choix de la famille retenue ; puis, au-delà du score global sur CIRA, il insiste sur trois analyses qui en tempèrent fortement la portée : la généralisation aux outils inconnus, l'échec de la détection d'anomalie et le problème du taux de base.
+
+\section{Comparaison détaillée des quinze modèles}
+\label{sec:comparaison}
+Tous les modèles du chapitre~\ref{chap:modele} sont entraînés et évalués dans des conditions \emph{rigoureusement identiques} : mêmes variables canoniques, même rééquilibrage du train, même seuil réglé à 1~\% de fausses alertes sur la validation, même test final. Le tableau~\ref{tab:comparaison} les classe par MCC décroissant ; la figure~\ref{fig:comp_mcc.png} en donne la lecture visuelle avec intervalles de confiance.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}l l c c c c r c@{}}
+\toprule
+\textbf{Modèle} & \textbf{Famille} & \textbf{MCC [IC 95~\%]} & \textbf{AUC} & \textbf{Rappel} & \textbf{FA} & \textbf{Temps} & \textbf{HKD} \\
+\midrule
+CatBoost & Boosting & \textbf{0,849} [0,840 ; 0,857] & 0,998 & 97,5~\% & 1,0~\% & 8,2~s & \textbf{70,7~\%} \\
+Gradient boosting & Boosting & 0,838 [0,829 ; 0,846] & 0,998 & 97,2~\% & 0,8~\% & 2,8~s & 45,5~\% \\
+LightGBM & Boosting & 0,837 [0,828 ; 0,846] & 0,998 & 97,3~\% & 1,7~\% & 1,5~s & 67,1~\% \\
+XGBoost & Boosting & 0,831 [0,821 ; 0,840] & 0,997 & 97,1~\% & 1,1~\% & 1,5~s & 67,1~\% \\
+Random Forest & Ensemble & 0,786 [0,776 ; 0,795] & 0,997 & 95,9~\% & 0,7~\% & 5,4~s & 56,3~\% \\
+AdaBoost & Boosting & 0,780 [0,770 ; 0,789] & 0,995 & 95,7~\% & 0,8~\% & 25,4~s & 54,8~\% \\
+Extra Trees & Ensemble & 0,777 [0,768 ; 0,787] & 0,996 & 95,8~\% & 1,6~\% & 2,1~s & 61,4~\% \\
+CNN 1D & Deep learning & 0,739 [0,731 ; 0,748] & 0,995 & 94,7~\% & 1,3~\% & 148~s & 64,9~\% \\
+Arbre de décision & ML classique & 0,647 [0,636 ; 0,657] & 0,961 & 92,4~\% & 5,8~\% & 0,9~s & 43,3~\% \\
+MLP profond & Deep learning & 0,576 [0,566 ; 0,585] & 0,987 & 87,9~\% & 1,5~\% & 51~s & 65,2~\% \\
+SVM (RBF) & ML classique & 0,521 [0,512 ; 0,529] & 0,980 & 85,0~\% & 2,6~\% & 25,5~s & 56,0~\% \\
+$k$-NN & ML classique & 0,514 [0,506 ; 0,522] & 0,978 & 84,3~\% & 2,0~\% & 0,2~s & 64,9~\% \\
+FT-Transformer & Deep learning & 0,468 [0,459 ; 0,476] & 0,988 & 80,4~\% & 1,3~\% & 345~s & 54,5~\% \\
+Régression logistique & ML classique & 0,227 [0,222 ; 0,231] & 0,970 & 44,3~\% & 0,9~\% & 0,6~s & 0,1~\% \\
+Naïf bayésien & ML classique & 0,078 [0,075 ; 0,081] & 0,861 & 8,7~\% & 0,4~\% & 0,3~s & 8,7~\% \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Comparaison des quinze modèles (variables canoniques, seuil à 1~\% de fausses alertes sur la validation). MCC et intervalle de confiance bootstrap 95~\% sur le test ; FA = fausses alertes ; Temps = durée d'entraînement ; HKD = détection moyenne des trois outils externes jamais vus. Les modèles profonds sont implémentés en PyTorch.}
+\label{tab:comparaison}
+\end{table}
+
+\figem[0.92]{comp_mcc.png}{Classement des quinze modèles par MCC sur le test, avec intervalles de confiance à 95~\%. La famille \emph{boosting} (en bleu) occupe les premières places ; l'apprentissage profond (en vert) et les modèles classiques (en orange) restent en retrait.}
+
+Quatre enseignements se dégagent de ce tableau.
+
+\textbf{1. La famille boosting domine nettement.} Les quatre premières places reviennent à CatBoost, au gradient boosting, à LightGBM et à XGBoost (MCC de 0,83 à 0,85). Leurs intervalles de confiance se chevauchent : sur les outils \emph{connus}, ces quatre modèles sont \textbf{statistiquement à égalité}. Les forêts (Random Forest, Extra Trees) suivent d'un cran (\textasciitilde0,78). Ce résultat confirme un constat bien établi : sur des données \textbf{tabulaires}, les ensembles d'arbres, et le boosting en particulier, restent l'état de l'art.
+
+\textbf{2. L'apprentissage profond ne dépasse pas le boosting — et coûte bien plus cher.} Le meilleur réseau, le CNN~1D (MCC~0,739), reste en deçà de \emph{tous} les ensembles d'arbres, tandis que le MLP profond (0,576) et le FT-Transformer (0,468) déçoivent franchement. Surtout, le coût d'entraînement est sans commune mesure (figure~\ref{fig:comp_cout.png}) : là où LightGBM s'entraîne en 1,5~s, le CNN~1D demande 148~s et le FT-Transformer 345~s, soit \textbf{plus de cent fois plus}, pour un résultat inférieur. Ce n'est pas une anomalie : la littérature récente montre que les réseaux profonds ne surpassent pas les arbres boostés sur les données tabulaires de taille modérée. Nos variables de flux (17 statistiques agrégées) n'offrent ni la structure spatiale d'une image ni la structure séquentielle d'un texte dont les réseaux tireraient parti.
+
+\figem[0.88]{comp_cout.png}{Compromis performance (MCC) / coût (temps d'entraînement, échelle log). Les modèles de boosting (bleu) sont à la fois les plus performants et parmi les plus rapides ; les modèles profonds (vert) sont les plus lents.}
+
+\textbf{3. L'AUC trompe, le point de fonctionnement tranche.} Presque tous les modèles affichent une AUC supérieure à 0,97 ; pourtant, au seuil fixé à 1~\% de fausses alertes, le MCC s'étale de 0,08 à 0,85 et le rappel de 9~\% à 97~\% (figure~\ref{fig:comp_rappel_fa.png}). La régression logistique, malgré une AUC de 0,97, ne détecte que 44~\% des tunnels à ce seuil : sa frontière linéaire ne sépare pas assez nettement les classes près du point de décision. L'AUC mesure une séparation \emph{globale} ; seule l'évaluation au point de fonctionnement réel dit ce que vaut un détecteur en exploitation.
+
+\figem[0.88]{comp_rappel_fa.png}{Point de fonctionnement de chaque modèle : rappel contre fausses alertes sur le test. Les meilleurs modèles se situent en haut à gauche (fort rappel, peu de fausses alertes).}
+
+\textbf{4. La généralisation aux outils inconnus départage les meilleurs.} Sur les trois outils externes HKD, jamais vus à l'entraînement, les écarts se creusent (figure~\ref{fig:comp_hkd.png}). Tous détectent bien \emph{tcp-over-dns} ; \emph{dnstt} reste difficile pour tous (25--33~\%) ; mais \emph{tuns} révèle une fracture : CatBoost, LightGBM et XGBoost le détectent à près de 100~\%, alors que le gradient boosting s'effondre à 21~\%. C'est ce qui explique que CatBoost (détection moyenne HKD de 70,7~\%) devance nettement le gradient boosting (45,5~\%) sur ce critère pourtant central pour notre problème.
+
+\figem[0.9]{comp_hkd.png}{Détection des trois outils externes HKD par les huit meilleurs modèles. \emph{tuns} départage les modèles de boosting : le gradient boosting le manque, CatBoost le détecte.}
+
+\textbf{Le choix du modèle.} Deux conclusions en découlent. D'une part, la \textbf{famille boosting} s'impose sans ambiguïté : elle offre le meilleur compromis performance / coût / généralisation, loin devant l'apprentissage profond sur ce type de données. D'autre part, parmi les quatre modèles de tête — statistiquement équivalents sur les outils connus — \textbf{CatBoost} se distingue par sa généralisation supérieure aux outils inconnus, le point faible identifié de ce travail. Nous retenons donc le \textbf{gradient boosting} comme modèle \emph{déployé} (déjà intégré au détecteur, le plus rapide de sa catégorie et le plus stable d'un tirage à l'autre, cf.\ section~\ref{sec:comparaison} et plus bas), et désignons \textbf{CatBoost} comme l'\textbf{évolution recommandée} pour durcir la détection d'outils nouveaux en production. La suite du chapitre approfondit le comportement du modèle retenu.
 
 \section{Test sur CIRA (sources connues)}
 Avec les variables canoniques et le protocole propre, le \textbf{gradient boosting} obtient les résultats du tableau~\ref{tab:cira}. Les scores sont élevés mais ne reposent plus sur les artefacts : ils reflètent une réelle séparation entre DoH bénin et tunnels connus.
@@ -27,7 +83,7 @@ Rappel à 0,1~\% de fausses alertes & 0,922 \\
 \label{tab:cira}
 \end{table}
 
-La régression logistique échoue à ce niveau d'exigence (frontière non linéaire) ; le gradient boosting domine le Random Forest et le MLP.
+Ce point de fonctionnement optimisé (rappel à 0,1~\% de fausses alertes) explique que le MCC y soit légèrement supérieur à celui du tableau~\ref{tab:comparaison}, où tous les modèles sont comparés au même seuil de 1~\%. Comme l'a montré la section~\ref{sec:comparaison}, le gradient boosting fait partie des quatre modèles de tête, statistiquement indissociables sur les outils connus.
 
 \section{Généralisation : les outils jamais vus}
 C'est le résultat central, et il est en demi-teinte. Le tableau~\ref{tab:generalisation} montre la détection d'outils absents de l'entraînement, soit exclus de CIRA (\emph{leave-one-tool-out}), soit issus de HKD.

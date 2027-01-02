@@ -2,6 +2,12 @@ numpy==2.5.5
 pandas==3.1.1
 scikit-learn==1.9.1
 imbalanced-learn==0.14.2
+xgboost==3.5.0
+lightgbm==4.7.0
+catboost==1.2.10
+# Apprentissage profond (CPU). Installer avec :
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0
 pyarrow==26.0.1
 joblib==1.6.0
 matplotlib==3.11.2

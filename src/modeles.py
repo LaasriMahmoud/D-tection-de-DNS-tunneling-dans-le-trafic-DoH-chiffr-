@@ -1,12 +1,18 @@
 """Modèles du niveau 2 et protocole d'évaluation (variables canoniques)."""
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import (AdaBoostClassifier, ExtraTreesClassifier, HistGradientBoostingClassifier,
+                              RandomForestClassifier)
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import matthews_corrcoef, roc_auc_score
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.naive_bayes import GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+from sklearn.tree import DecisionTreeClassifier
 
 from canonique import JEUX, transformer
 
@@ -14,16 +20,70 @@ GRAINE = 42
 BENIN, MALVEILLANT = ["firefox", "chrome"], ["dns2tcp", "dnscat2", "iodine"]
 
 
+def _xgboost():
+    from xgboost import XGBClassifier
+    return XGBClassifier(n_estimators=300, max_depth=6, learning_rate=0.1, subsample=0.9,
+                         colsample_bytree=0.9, eval_metric="logloss", n_jobs=4, random_state=GRAINE)
+
+
+def _lightgbm():
+    from lightgbm import LGBMClassifier
+    return LGBMClassifier(n_estimators=300, max_depth=-1, learning_rate=0.05, num_leaves=63,
+                          subsample=0.9, colsample_bytree=0.9, n_jobs=4, random_state=GRAINE, verbose=-1)
+
+
+def _catboost():
+    from catboost import CatBoostClassifier
+    return CatBoostClassifier(iterations=400, depth=6, learning_rate=0.05, verbose=0, random_seed=GRAINE)
+
+
+# Catalogue complet. Les modèles classiques (scikit-learn) et les modèles optionnels
+# (XGBoost, LightGBM, CatBoost) et profonds (PyTorch) partagent la même interface fit / predict_proba,
+# donc le même protocole d'évaluation s'applique sans distinction.
+_FABRIQUES = {
+    "Régression logistique": lambda: make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)),
+    "Naïf bayésien": lambda: make_pipeline(StandardScaler(), GaussianNB()),
+    "SVM (RBF)": lambda: make_pipeline(
+        StandardScaler(), CalibratedClassifierCV(SVC(cache_size=700, random_state=GRAINE), ensemble=False)),
+    "k-NN": lambda: make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=15, n_jobs=4)),
+    "Arbre de décision": lambda: DecisionTreeClassifier(min_samples_leaf=5, random_state=GRAINE),
+    "Random Forest": lambda: RandomForestClassifier(200, min_samples_leaf=3, n_jobs=4, random_state=GRAINE),
+    "Extra Trees": lambda: ExtraTreesClassifier(300, min_samples_leaf=3, n_jobs=4, random_state=GRAINE),
+    "AdaBoost": lambda: AdaBoostClassifier(n_estimators=300, random_state=GRAINE),
+    "Gradient boosting": lambda: HistGradientBoostingClassifier(max_iter=200, random_state=GRAINE),
+    "XGBoost": _xgboost,
+    "LightGBM": _lightgbm,
+    "CatBoost": _catboost,
+    "MLP": lambda: make_pipeline(StandardScaler(), MLPClassifier((64, 32), early_stopping=True, random_state=GRAINE)),
+}
+
+
 def creer(nom):
-    return {
-        "Régression logistique": lambda: make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)),
-        "Random Forest": lambda: RandomForestClassifier(200, min_samples_leaf=3, n_jobs=4, random_state=GRAINE),
-        "Gradient boosting": lambda: HistGradientBoostingClassifier(max_iter=200, random_state=GRAINE),
-        "MLP": lambda: make_pipeline(StandardScaler(), MLPClassifier((64, 32), early_stopping=True, random_state=GRAINE)),
-    }[nom]()
+    if nom in _FABRIQUES:
+        return _FABRIQUES[nom]()
+    import modeles_dl
+    return modeles_dl.creer_dl(nom)   # modèles profonds (PyTorch)
 
 
+# Les 4 modèles historiques (pipeline de production inchangé).
 NOMS = ["Régression logistique", "Random Forest", "Gradient boosting", "MLP"]
+
+# Catalogue étendu pour la comparaison détaillée (chapitre Modélisation).
+import modeles_dl as _dl  # noqa: E402
+
+ML_CLASSIQUES = ["Régression logistique", "Naïf bayésien", "SVM (RBF)", "k-NN", "Arbre de décision"]
+ML_ENSEMBLES = ["Random Forest", "Extra Trees", "AdaBoost", "Gradient boosting", "XGBoost", "LightGBM", "CatBoost"]
+DL = _dl.NOMS_DL
+TOUS = ML_CLASSIQUES + ML_ENSEMBLES + DL
+
+
+def disponible(nom) -> bool:
+    """Le modèle peut-il être construit (librairie optionnelle présente) ?"""
+    try:
+        creer(nom)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def equilibrer(t, graine=GRAINE):
